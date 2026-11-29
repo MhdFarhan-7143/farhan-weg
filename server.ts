@@ -2,14 +2,18 @@ import 'dotenv/config';
 import crypto from 'crypto';
 import express from 'express';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import {fileURLToPath} from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = 3000;
+const IS_VERCEL = Boolean(process.env.VERCEL);
 const DEFAULT_RECIPIENT_EMAILS = ['farhanart282@gmail.com', 'farhanworkonly282@gmail.com'];
 
-const DATA_DIR = path.resolve(__dirname, '.data');
+const DATA_DIR = IS_VERCEL
+  ? path.join(os.tmpdir(), 'farhan-portal-data')
+  : path.resolve(__dirname, '.data');
 const UPLOADS_DIR = path.resolve(DATA_DIR, 'uploads');
 const AUTH_FILE = resolveDataFile('admin-auth.json');
 const SITE_FILE = resolveDataFile('site-data.json');
@@ -70,27 +74,71 @@ function isRateLimited(
   return false;
 }
 
-// In-memory admin sessions (token -> expiresAt timestamp)
+// Stateless HMAC-SHA256 admin session tokens (works across both Node server & Vercel serverless)
 const SESSION_TTL_MS = 4 * 60 * 60 * 1000;
-const adminSessions = new Map<string, number>();
+const runtimeSessionSecret = crypto.randomBytes(32).toString('hex');
+const revokedTokenIds = new Set<string>();
+
+function getSessionSigningKey(): string {
+  const explicit = process.env.ADMIN_SESSION_SECRET?.trim();
+  if (explicit) return explicit;
+  const envPass = process.env.ADMIN_PASSCODE?.trim();
+  if (envPass) {
+    return crypto.createHmac('sha256', 'farhan-session-key-v1').update(envPass).digest('hex');
+  }
+  const storedAuth = readJsonFile<StoredAuthRecord | null>(AUTH_FILE, null);
+  if (storedAuth?.hash) {
+    return crypto.createHmac('sha256', 'farhan-session-key-v1').update(storedAuth.hash).digest('hex');
+  }
+  return runtimeSessionSecret;
+}
 
 function createSessionToken(): string {
-  const token = crypto.randomBytes(32).toString('hex');
-  adminSessions.set(token, Date.now() + SESSION_TTL_MS);
-  return token;
+  const payload = {
+    exp: Date.now() + SESSION_TTL_MS,
+    jti: crypto.randomBytes(16).toString('hex'),
+  };
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
+  const sigB64 = crypto
+    .createHmac('sha256', getSessionSigningKey())
+    .update(payloadB64)
+    .digest('base64url');
+  return `${payloadB64}.${sigB64}`;
 }
 
 function verifyBearerToken(authHeader: string | undefined): string | null {
   if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
   const token = authHeader.slice('Bearer '.length).trim();
-  if (!token) return null;
-  const expiresAt = adminSessions.get(token);
-  if (!expiresAt) return null;
-  if (Date.now() > expiresAt) {
-    adminSessions.delete(token);
+  const dotIdx = token.indexOf('.');
+  if (dotIdx <= 0) return null;
+
+  const payloadB64 = token.slice(0, dotIdx);
+  const sigB64 = token.slice(dotIdx + 1);
+  if (!payloadB64 || !sigB64) return null;
+
+  const expectedSig = crypto
+    .createHmac('sha256', getSessionSigningKey())
+    .update(payloadB64)
+    .digest('base64url');
+
+  const actualBuf = Buffer.from(sigB64, 'utf8');
+  const expectedBuf = Buffer.from(expectedSig, 'utf8');
+  if (actualBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(actualBuf, expectedBuf)) {
     return null;
   }
-  return token;
+
+  try {
+    const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
+      exp?: number;
+      jti?: string;
+    };
+    if (typeof parsed.exp !== 'number' || typeof parsed.jti !== 'string') return null;
+    if (Date.now() > parsed.exp) return null;
+    if (revokedTokenIds.has(parsed.jti)) return null;
+    return parsed.jti;
+  } catch {
+    return null;
+  }
 }
 
 interface StoredAuthRecord {
@@ -240,38 +288,11 @@ function requireAdmin(
   next();
 }
 
-async function startServer() {
+export async function createApp(options: {attachFrontend?: boolean} = {attachFrontend: true}) {
   const app = express();
   app.set('trust proxy', true);
-  app.use(express.json({limit: '64kb'}));
 
-  // Public site overrides (videos, profile identity & editable copy)
-  app.get('/api/site-data', (_req, res) => {
-    const stored = readJsonFile<StoredSiteOverrides>(SITE_FILE, {});
-    res.json(stored);
-  });
-
-  // Serve uploaded portrait images with strict filename & directory confinement
-  app.get('/api/uploads/:filename', (req, res) => {
-    const filename = String(req.params.filename || '');
-    const match = filename.match(/^portrait-\d+-[a-f0-9]{16}\.(png|jpg|webp)$/);
-    if (!match) {
-      res.status(404).end();
-      return;
-    }
-    const ext = match[1];
-    const resolved = path.resolve(UPLOADS_DIR, filename);
-    if (!resolved.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(resolved)) {
-      res.status(404).end();
-      return;
-    }
-    res.setHeader('Content-Type', PORTRAIT_MIME_TYPES[ext] || 'application/octet-stream');
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.sendFile(resolved);
-  });
-
-  // Upload portrait photo (Admin only, raster PNG/JPEG/WEBP up to 4MB)
+  // Upload portrait photo (Admin only, mounted before global 64kb JSON parser)
   app.post(
     '/api/admin/upload-portrait',
     express.json({limit: '6mb'}),
@@ -315,6 +336,34 @@ async function startServer() {
       res.json({url: `/api/uploads/${fileName}`});
     },
   );
+
+  app.use(express.json({limit: '64kb'}));
+
+  // Public site overrides (videos, profile identity & editable copy)
+  app.get('/api/site-data', (_req, res) => {
+    const stored = readJsonFile<StoredSiteOverrides>(SITE_FILE, {});
+    res.json(stored);
+  });
+
+  // Serve uploaded portrait images with strict filename & directory confinement
+  app.get('/api/uploads/:filename', (req, res) => {
+    const filename = String(req.params.filename || '');
+    const match = filename.match(/^portrait-\d+-[a-f0-9]{16}\.(png|jpg|webp)$/);
+    if (!match) {
+      res.status(404).end();
+      return;
+    }
+    const ext = match[1];
+    const resolved = path.resolve(UPLOADS_DIR, filename);
+    if (!resolved.startsWith(UPLOADS_DIR + path.sep) || !fs.existsSync(resolved)) {
+      res.status(404).end();
+      return;
+    }
+    res.setHeader('Content-Type', PORTRAIT_MIME_TYPES[ext] || 'application/octet-stream');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.sendFile(resolved);
+  });
 
   // On-demand world language translation (rate-limited & disk-cached)
   app.post('/api/translate', async (req, res) => {
@@ -546,9 +595,9 @@ async function startServer() {
   });
 
   app.post('/api/admin/logout', (req, res) => {
-    const token = verifyBearerToken(req.headers.authorization);
-    if (token) {
-      adminSessions.delete(token);
+    const tokenId = verifyBearerToken(req.headers.authorization);
+    if (tokenId) {
+      revokedTokenIds.add(tokenId);
     }
     res.json({ok: true});
   });
@@ -786,29 +835,38 @@ async function startServer() {
     });
   });
 
-  if (process.env.NODE_ENV !== 'production') {
-    const {createServer: createViteServer} = await import('vite');
-    const vite = await createViteServer({
-      server: {middlewareMode: true},
-      appType: 'spa',
-    });
-    app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
-      const indexFile = path.join(distDir, 'index.html');
-      if (fs.existsSync(indexFile)) {
-        res.sendFile(indexFile);
-      } else {
-        res.status(404).send('Build output not found.');
-      }
-    });
+  if (options.attachFrontend !== false) {
+    if (process.env.NODE_ENV !== 'production') {
+      const {createServer: createViteServer} = await import('vite');
+      const vite = await createViteServer({
+        server: {middlewareMode: true},
+        appType: 'spa',
+      });
+      app.use(vite.middlewares);
+    } else {
+      const distDir = path.resolve(__dirname, 'dist');
+      app.use(express.static(distDir));
+      app.get('*', (_req, res) => {
+        const indexFile = path.join(distDir, 'index.html');
+        if (fs.existsSync(indexFile)) {
+          res.sendFile(indexFile);
+        } else {
+          res.status(404).send('Build output not found.');
+        }
+      });
+    }
   }
 
+  return app;
+}
+
+async function startServer() {
+  const app = await createApp({attachFrontend: true});
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
   });
 }
 
-startServer();
+if (!IS_VERCEL) {
+  startServer();
+}

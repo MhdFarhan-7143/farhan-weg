@@ -122,7 +122,7 @@ export function Footer({
                   <button
                     type="button"
                     onClick={onOpenAdmin}
-                    title={`Open Admin Portal (${adminShortcutLabel || 'Ctrl + Shift + F'})`}
+                    title="Open Admin Portal"
                     className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-[#D4AF37] transition-colors cursor-pointer"
                   >
                     <Lock className="w-3 h-3" />

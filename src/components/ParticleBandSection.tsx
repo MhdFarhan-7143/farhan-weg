@@ -36,7 +36,7 @@ export function ParticleBandSection() {
 
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     let width = container.clientWidth || 1000;
-    const height = 188;
+    let height = container.clientHeight || 216;
     let particles: FieldParticle[] = [];
     const ripples: RippleWave[] = [];
     let pointerX = -9999;
@@ -47,6 +47,7 @@ export function ParticleBandSection() {
     const initParticles = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = container.clientWidth || 1000;
+      height = container.clientHeight || 216;
       canvas.width = width * dpr;
       canvas.height = height * dpr;
       canvas.style.width = `${width}px`;
@@ -55,7 +56,7 @@ export function ParticleBandSection() {
 
       const count = Math.min(340, Math.max(160, Math.floor(width / 3.4)));
       particles = Array.from({length: count}, (_, i) => {
-        const bandSpread = (Math.random() - 0.5) * 90 + (Math.random() - 0.5) * 34;
+        const bandSpread = (Math.random() - 0.5) * (height * 0.68) + (Math.random() - 0.5) * 28;
         const ox = Math.random() * width;
         const oy = height * 0.48 + bandSpread;
         return {
@@ -210,6 +211,14 @@ export function ParticleBandSection() {
       initParticles();
     };
 
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            initParticles();
+          })
+        : null;
+    resizeObserver?.observe(container);
+
     canvas.addEventListener('pointermove', handleMove);
     canvas.addEventListener('pointerleave', handleLeave);
     canvas.addEventListener('click', handleClick);
@@ -217,6 +226,7 @@ export function ParticleBandSection() {
 
     return () => {
       window.cancelAnimationFrame(rafId);
+      resizeObserver?.disconnect();
       canvas.removeEventListener('pointermove', handleMove);
       canvas.removeEventListener('pointerleave', handleLeave);
       canvas.removeEventListener('click', handleClick);
@@ -229,21 +239,35 @@ export function ParticleBandSection() {
       <div className="max-w-7xl mx-auto px-6 sm:px-8 pt-6 pb-8">
         <div
           ref={containerRef}
-          className="relative luxury-surface rounded-2xl overflow-hidden border border-white/10"
+          className="relative luxury-surface rounded-2xl overflow-hidden border border-white/10 min-h-[216px] flex flex-col justify-between px-4 sm:px-8 pt-8 pb-4"
         >
           <canvas
             ref={canvasRef}
-            className="block w-full h-[188px] cursor-pointer"
+            className="absolute inset-0 block w-full h-full cursor-pointer"
           />
 
-          <div className="pointer-events-none absolute inset-x-5 bottom-3.5 flex flex-wrap items-center justify-between gap-4 font-mono text-[10px] tracking-[0.18em] text-zinc-500">
-            <div className="flex flex-wrap items-center gap-4">
-              <span>{t.band.labels[0]}</span>
-              <span>{t.band.labels[1]}</span>
-              <span>{t.band.labels[2]}</span>
-              <span className="text-[#D4AF37]">{t.band.labels[3]}</span>
-            </div>
-            <span>{t.band.hint}</span>
+          <div className="pointer-events-none relative z-10 flex-1 grid grid-cols-2 lg:grid-cols-4 items-center text-center gap-y-6 lg:gap-y-0 lg:divide-x divide-white/10">
+            {t.band.labels.slice(0, 4).map((label, idx) => (
+              <div
+                key={idx}
+                className="px-3 sm:px-5 flex flex-col items-center justify-center gap-1.5"
+              >
+                <span className="font-mono text-[10px] tracking-[0.22em] text-[#D4AF37]/80 tabular-nums">
+                  0{idx + 1}
+                </span>
+                <span
+                  className={`font-display text-lg sm:text-xl md:text-2xl xl:text-[26px] font-extrabold uppercase tracking-[0.06em] leading-[1.08] [text-wrap:balance] ${
+                    idx === 3 ? 'gold-gradient-text' : 'text-[#F5F2EA]/95'
+                  }`}
+                >
+                  {label}
+                </span>
+              </div>
+            ))}
+          </div>
+
+          <div className="pointer-events-none relative z-10 pt-5 text-center font-mono text-[10px] tracking-[0.2em] text-zinc-500">
+            {t.band.hint}
           </div>
         </div>
       </div>

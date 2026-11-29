@@ -137,23 +137,28 @@ export function AdminPortal({
     fetch('/api/admin/status', {
       headers: token ? {Authorization: `Bearer ${token}`} : undefined,
     })
-      .then((res) => res.json())
-      .then(
-        (data: {
+      .then(async (res) => {
+        const contentType = res.headers.get('content-type') || '';
+        if (!res.ok || !contentType.includes('application/json')) {
+          throw new Error('Server status unavailable');
+        }
+        return (await res.json()) as {
           envConfigured?: boolean;
           needsSetup?: boolean;
           authenticated?: boolean;
           emailConfigured?: boolean;
-        }) => {
-          if (cancelled) return;
-          setEnvConfigured(Boolean(data.envConfigured));
-          setNeedsSetup(Boolean(data.needsSetup));
-          setEmailConfigured(Boolean(data.emailConfigured));
-          if (!data.authenticated && token) {
-            setToken(null);
-          }
-        },
-      )
+        };
+      })
+      .then((data) => {
+        if (cancelled) return;
+        setAuthError('');
+        setEnvConfigured(Boolean(data.envConfigured));
+        setNeedsSetup(Boolean(data.needsSetup));
+        setEmailConfigured(Boolean(data.emailConfigured));
+        if (!data.authenticated && token) {
+          setToken(null);
+        }
+      })
       .catch(() => {
         if (!cancelled) setAuthError('Unable to reach server admin status.');
       })
@@ -663,7 +668,7 @@ export function AdminPortal({
               <form onSubmit={handleLogin} className="space-y-5">
                 <div className="flex items-center gap-2 text-[#D4AF37] text-xs font-medium">
                   <Lock className="w-4 h-4" />
-                  <span>Protected Workspace · {formatAdminShortcut(currentSite.adminShortcut)}</span>
+                  <span>Protected Workspace</span>
                 </div>
                 <h1 className="font-display text-3xl font-semibold text-[#F5F2EA]">
                   Admin Portal Sign In
@@ -848,11 +853,7 @@ export function AdminPortal({
                     Quick Actions
                   </h2>
                   <p className="mt-1 text-sm text-[#B5AFA2]">
-                    Quick access shortcut{' '}
-                    <span className="font-mono text-[#D4AF37]">
-                      {formatAdminShortcut(currentSite.adminShortcut)}
-                    </span>{' '}
-                    toggles this portal from anywhere on your site.
+                    Toggle this portal using your private Quick Access shortcut, or customize it under Quick Access &amp; Security.
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-3">
