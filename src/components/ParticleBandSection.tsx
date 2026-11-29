@@ -1,0 +1,309 @@
+import {useEffect, useRef} from 'react';
+import {useLanguage} from '../i18n/LanguageContext';
+
+interface FieldParticle {
+  ox: number;
+  oy: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  size: number;
+  alpha: number;
+  isGold: boolean;
+  phase: number;
+}
+
+interface RippleWave {
+  x: number;
+  y: number;
+  radius: number;
+  maxRadius: number;
+  strength: number;
+}
+
+export function ParticleBandSection() {
+  const {t} = useLanguage();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const container = containerRef.current;
+    if (!canvas || !container) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let width = container.clientWidth || 1000;
+    const height = 188;
+    let particles: FieldParticle[] = [];
+    const ripples: RippleWave[] = [];
+    let pointerX = -9999;
+    let pointerY = -9999;
+    let hovering = false;
+    let rafId = 0;
+
+    const initParticles = () => {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = container.clientWidth || 1000;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const count = Math.min(340, Math.max(160, Math.floor(width / 3.4)));
+      particles = Array.from({length: count}, (_, i) => {
+        const bandSpread = (Math.random() - 0.5) * 90 + (Math.random() - 0.5) * 34;
+        const ox = Math.random() * width;
+        const oy = height * 0.48 + bandSpread;
+        return {
+          ox,
+          oy,
+          x: ox,
+          y: oy,
+          vx: 0,
+          vy: 0,
+          size: Math.random() < 0.2 ? 2.1 : 1.35,
+          alpha: 0.25 + Math.random() * 0.6,
+          isGold: i % 6 === 0,
+          phase: Math.random() * Math.PI * 2,
+        };
+      });
+    };
+
+    const draw = (time: number) => {
+      ctx.clearRect(0, 0, width, height);
+
+      // Pointer golden mist aura inside stardust river
+      if (hovering && !reducedMotion) {
+        const aura = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 96);
+        aura.addColorStop(0, 'rgba(212, 175, 55, 0.14)');
+        aura.addColorStop(0.6, 'rgba(212, 175, 55, 0.04)');
+        aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(pointerX, pointerY, 96, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (let r = ripples.length - 1; r >= 0; r--) {
+        ripples[r].radius += 6.5;
+        ripples[r].strength *= 0.96;
+        if (ripples[r].radius > ripples[r].maxRadius || ripples[r].strength < 0.04) {
+          ripples.splice(r, 1);
+        }
+      }
+
+      const nearPointer: FieldParticle[] = [];
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const driftY = reducedMotion ? 0 : Math.sin(time * 0.0012 + p.phase) * 4;
+        const targetY = p.oy + driftY;
+
+        if (!reducedMotion) {
+          if (hovering) {
+            const dx = p.x - pointerX;
+            const dy = p.y - pointerY;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < 8100 && dSq > 0.5) {
+              const d = Math.sqrt(dSq);
+              const f = ((90 - d) / 90) * 1.65;
+              p.vx += (dx / d) * f;
+              p.vy += (dy / d) * f;
+              if (nearPointer.length < 36) {
+                nearPointer.push(p);
+              }
+            }
+          }
+
+          for (let r = 0; r < ripples.length; r++) {
+            const rp = ripples[r];
+            const dx = p.x - rp.x;
+            const dy = p.y - rp.y;
+            const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+            const ringDist = Math.abs(dist - rp.radius);
+            if (ringDist < 32) {
+              const waveForce = ((32 - ringDist) / 32) * 3.8 * rp.strength;
+              p.vx += (dx / dist) * waveForce;
+              p.vy += (dy / dist) * waveForce;
+            }
+          }
+
+          p.vx += (p.ox - p.x) * 0.06;
+          p.vy += (targetY - p.y) * 0.06;
+          p.vx *= 0.86;
+          p.vy *= 0.86;
+          p.x += p.vx;
+          p.y += p.vy;
+        }
+
+        ctx.fillStyle = p.isGold
+          ? `rgba(212, 175, 55, ${p.alpha})`
+          : `rgba(245, 242, 234, ${p.alpha})`;
+        ctx.fillRect(p.x, p.y, p.size, p.size);
+      }
+
+      // Connect nearby stardust particles around the pointer with delicate gold filaments
+      if (hovering && !reducedMotion && nearPointer.length > 1) {
+        ctx.lineWidth = 0.65;
+        for (let a = 0; a < nearPointer.length; a++) {
+          for (let b = a + 1; b < nearPointer.length; b++) {
+            const d = Math.hypot(
+              nearPointer[a].x - nearPointer[b].x,
+              nearPointer[a].y - nearPointer[b].y,
+            );
+            if (d < 46) {
+              ctx.strokeStyle = `rgba(212, 175, 55, ${(1 - d / 46) * 0.28})`;
+              ctx.beginPath();
+              ctx.moveTo(nearPointer[a].x, nearPointer[a].y);
+              ctx.lineTo(nearPointer[b].x, nearPointer[b].y);
+              ctx.stroke();
+            }
+          }
+        }
+      }
+
+      for (let r = 0; r < ripples.length; r++) {
+        const rp = ripples[r];
+        ctx.beginPath();
+        ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(212, 175, 55, ${rp.strength * 0.35})`;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      if (!reducedMotion) {
+        rafId = window.requestAnimationFrame(draw);
+      }
+    };
+
+    initParticles();
+    rafId = window.requestAnimationFrame(draw);
+
+    const handleMove = (e: PointerEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      pointerX = e.clientX - rect.left;
+      pointerY = e.clientY - rect.top;
+      hovering = true;
+    };
+
+    const handleLeave = () => {
+      hovering = false;
+    };
+
+    const handleClick = (e: MouseEvent) => {
+      if (reducedMotion) return;
+      const rect = canvas.getBoundingClientRect();
+      ripples.push({
+        x: e.clientX - rect.left,
+        y: e.clientY - rect.top,
+        radius: 6,
+        maxRadius: 260,
+        strength: 1,
+      });
+    };
+
+    const handleResize = () => {
+      initParticles();
+    };
+
+    canvas.addEventListener('pointermove', handleMove);
+    canvas.addEventListener('pointerleave', handleLeave);
+    canvas.addEventListener('click', handleClick);
+    window.addEventListener('resize', handleResize);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      canvas.removeEventListener('pointermove', handleMove);
+      canvas.removeEventListener('pointerleave', handleLeave);
+      canvas.removeEventListener('click', handleClick);
+      window.removeEventListener('resize', handleResize);
+    };
+  }, []);
+
+  return (
+    <section aria-label="Interactive Motif and Disciplines" className="relative pb-6">
+      <div className="max-w-7xl mx-auto px-6 sm:px-8 pt-6 pb-8">
+        <div
+          ref={containerRef}
+          className="relative luxury-surface rounded-2xl overflow-hidden border border-white/10"
+        >
+          <canvas
+            ref={canvasRef}
+            className="block w-full h-[188px] cursor-pointer"
+          />
+
+          <div className="pointer-events-none absolute inset-x-5 bottom-3.5 flex flex-wrap items-center justify-between gap-4 font-mono text-[10px] tracking-[0.18em] text-zinc-500">
+            <div className="flex flex-wrap items-center gap-4">
+              <span>{t.band.labels[0]}</span>
+              <span>{t.band.labels[1]}</span>
+              <span>{t.band.labels[2]}</span>
+              <span className="text-[#D4AF37]">{t.band.labels[3]}</span>
+            </div>
+            <span>{t.band.hint}</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Dual Kinetic Marquee Strip (Forced LTR track geometry so RTL doesn't break CSS translateX) */}
+      <div dir="ltr" className="marquee-track border-y border-white/10 bg-white/[0.012] overflow-hidden select-none">
+        <div className="py-3.5 border-b border-white/[0.06] flex whitespace-nowrap">
+          <div className="animate-marquee-left flex items-center shrink-0">
+            {[...t.band.tickerPrimary, ...t.band.tickerPrimary].map((item, idx) => (
+              <span
+                key={`p1-${idx}`}
+                className="font-display text-sm sm:text-base font-bold tracking-[0.18em] text-zinc-200 mx-6 flex items-center gap-6"
+              >
+                <span>{item}</span>
+                <span className="text-[#D4AF37] text-xs" aria-hidden="true">
+                  ✦
+                </span>
+              </span>
+            ))}
+          </div>
+          <div aria-hidden="true" className="animate-marquee-left flex items-center shrink-0">
+            {[...t.band.tickerPrimary, ...t.band.tickerPrimary].map((item, idx) => (
+              <span
+                key={`p2-${idx}`}
+                className="font-display text-sm sm:text-base font-bold tracking-[0.18em] text-zinc-200 mx-6 flex items-center gap-6"
+              >
+                <span>{item}</span>
+                <span className="text-[#D4AF37] text-xs">✦</span>
+              </span>
+            ))}
+          </div>
+        </div>
+
+        <div className="py-2.5 flex whitespace-nowrap">
+          <div className="animate-marquee-right flex items-center shrink-0">
+            {[...t.band.tickerSecondary, ...t.band.tickerSecondary].map((item, idx) => (
+              <span
+                key={`s1-${idx}`}
+                className="font-mono text-[11px] tracking-[0.18em] text-zinc-500 mx-6 flex items-center gap-6"
+              >
+                <span>{item}</span>
+                <span className="text-zinc-700" aria-hidden="true">
+                  ·
+                </span>
+              </span>
+            ))}
+          </div>
+          <div aria-hidden="true" className="animate-marquee-right flex items-center shrink-0">
+            {[...t.band.tickerSecondary, ...t.band.tickerSecondary].map((item, idx) => (
+              <span
+                key={`s2-${idx}`}
+                className="font-mono text-[11px] tracking-[0.18em] text-zinc-500 mx-6 flex items-center gap-6"
+              >
+                <span>{item}</span>
+                <span className="text-zinc-700">·</span>
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
