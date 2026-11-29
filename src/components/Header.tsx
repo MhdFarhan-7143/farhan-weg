@@ -1,25 +1,31 @@
 import {useEffect, useState} from 'react';
 import {ArrowUpRight, Menu, X} from 'lucide-react';
-import {SITE_INFO} from '../data/siteContent';
+import {DEFAULT_SITE_FEATURES, SITE_INFO, type SiteFeatureToggles} from '../data/siteContent';
 import {useLanguage} from '../i18n/LanguageContext';
 import {KhatamMedallion} from './IslamicPattern';
 
-export function Header({publicNameOverride}: {publicNameOverride?: string}) {
+export function Header({
+  publicNameOverride,
+  features = DEFAULT_SITE_FEATURES,
+}: {
+  publicNameOverride?: string;
+  features?: SiteFeatureToggles;
+}) {
   const {t} = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeId, setActiveId] = useState<string>('home');
 
   const navItems = [
-    {label: t.nav.home, href: '#home', id: 'home'},
-    {label: t.nav.about, href: '#about', id: 'about'},
-    {label: t.nav.mission, href: '#mission', id: 'mission'},
-    {label: t.nav.videos, href: '#videos', id: 'videos'},
-    {label: t.nav.social, href: '#social', id: 'social'},
-    {label: t.nav.contact, href: '#contact', id: 'contact'},
-  ];
+    {label: t.nav.home, href: '#home', id: 'home', visible: true},
+    {label: t.nav.about, href: '#about', id: 'about', visible: features.showAbout},
+    {label: t.nav.mission, href: '#mission', id: 'mission', visible: features.showMission},
+    {label: t.nav.videos, href: '#videos', id: 'videos', visible: features.showVideos},
+    {label: t.nav.social, href: '#social', id: 'social', visible: features.showSocial},
+    {label: t.nav.contact, href: '#contact', id: 'contact', visible: features.showContact},
+  ].filter((item) => item.visible);
 
   useEffect(() => {
-    const sections = ['home', 'about', 'mission', 'videos', 'contact', 'social']
+    const sections = ['home', 'about', 'mission', 'videos', 'social', 'contact']
       .map((id) => document.getElementById(id))
       .filter((el): el is HTMLElement => Boolean(el));
     if (sections.length === 0) return;
@@ -40,7 +46,7 @@ export function Header({publicNameOverride}: {publicNameOverride?: string}) {
     }
 
     return () => observer.disconnect();
-  }, []);
+  }, [features]);
 
   return (
     <header className="sticky top-0 z-40 luxury-header">
@@ -48,9 +54,9 @@ export function Header({publicNameOverride}: {publicNameOverride?: string}) {
         {/* Zone 1: Geometric Emblem + Single-line Brand Wordmark */}
         <a
           href="#home"
-          className="inline-flex items-center gap-2.5 font-display text-sm sm:text-base font-bold tracking-[0.08em] uppercase text-[#F5F2EA] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded"
+          className="inline-flex items-center gap-2.5 font-display text-sm sm:text-base font-bold tracking-[0.08em] uppercase text-[var(--text-page)] whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded"
         >
-          <KhatamMedallion className="w-4 h-4 text-[#D4AF37] shrink-0" />
+          <KhatamMedallion className="w-4 h-4 text-accent shrink-0" />
           <span>{publicNameOverride || SITE_INFO.publicName}</span>
         </a>
 
@@ -65,15 +71,15 @@ export function Header({publicNameOverride}: {publicNameOverride?: string}) {
               <a
                 key={item.href}
                 href={item.href}
-                className={`relative py-1 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] rounded ${
-                  isActive ? 'text-[#F5F2EA]' : 'text-zinc-400 hover:text-[#F5F2EA]'
+                className={`relative py-1 transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded ${
+                  isActive ? 'text-[var(--text-page)]' : 'text-zinc-400 hover:text-[var(--text-page)]'
                 }`}
               >
                 <span>{item.label}</span>
                 {isActive && (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-[#D4AF37]/40 via-[#D4AF37] to-[#D4AF37]/40"
+                    className="absolute left-0 right-0 -bottom-0.5 h-[2px] rounded-full bg-gradient-to-r from-accent/40 via-accent to-accent/40"
                   />
                 )}
               </a>
@@ -83,20 +89,22 @@ export function Header({publicNameOverride}: {publicNameOverride?: string}) {
 
         {/* Zone 3: Primary Pill CTA + Mobile Hamburger */}
         <div className="flex items-center gap-3 shrink-0">
-          <a
-            href="#contact"
-            className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
-          >
-            <span>{t.nav.getInTouch}</span>
-            <ArrowUpRight className="w-3.5 h-3.5" />
-          </a>
+          {features.showContact && (
+            <a
+              href="#contact"
+              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+            >
+              <span>{t.nav.getInTouch}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          )}
 
           <button
             type="button"
             aria-label={mobileOpen ? t.nav.closeMenu : t.nav.openMenu}
             aria-expanded={mobileOpen}
             onClick={() => setMobileOpen((prev) => !prev)}
-            className="lg:hidden inline-flex items-center justify-center w-11 h-11 text-[#F5F2EA] hover:text-[#D4AF37] hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
+            className="lg:hidden inline-flex items-center justify-center w-11 h-11 text-[var(--text-page)] hover:text-accent hover:bg-white/5 rounded-lg transition-colors cursor-pointer"
           >
             {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
@@ -115,7 +123,7 @@ export function Header({publicNameOverride}: {publicNameOverride?: string}) {
                   href={item.href}
                   onClick={() => setMobileOpen(false)}
                   className={`py-2.5 text-sm font-medium transition-colors whitespace-nowrap ${
-                    isActive ? 'text-[#D4AF37]' : 'text-[#F5F2EA] hover:text-[#D4AF37]'
+                    isActive ? 'text-accent' : 'text-[var(--text-page)] hover:text-accent'
                   }`}
                 >
                   {item.label}

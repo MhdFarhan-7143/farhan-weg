@@ -1,5 +1,6 @@
 import {useEffect, useRef} from 'react';
 import {useReducedMotion} from 'motion/react';
+import {getLiveThemeRgb} from '../data/siteContent';
 
 interface ConstellationPulse {
   x: number;
@@ -86,6 +87,7 @@ export function ParticleConstellation() {
     document.addEventListener('mouseleave', onPointerLeave);
 
     const drawFrame = () => {
+      const {accentRgb} = getLiveThemeRgb();
       ctx.clearRect(0, 0, width, height);
 
       if (pointer.x > -500) {
@@ -96,7 +98,7 @@ export function ParticleConstellation() {
         smoothPointer.y = -9999;
       }
 
-      // Cursor radial ambient gold spotlight
+      // Cursor radial ambient spotlight
       if (smoothPointer.x > -500 && !prefersReducedMotion) {
         const spot = ctx.createRadialGradient(
           smoothPointer.x,
@@ -106,7 +108,7 @@ export function ParticleConstellation() {
           smoothPointer.y,
           290,
         );
-        spot.addColorStop(0, 'rgba(212, 175, 55, 0.075)');
+        spot.addColorStop(0, `rgba(${accentRgb}, 0.075)`);
         spot.addColorStop(0.5, 'rgba(255, 255, 255, 0.022)');
         spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = spot;
@@ -124,7 +126,7 @@ export function ParticleConstellation() {
         }
         ctx.beginPath();
         ctx.arc(pulse.x, pulse.y, pulse.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(212, 175, 55, ${pulse.alpha * 0.45})`;
+        ctx.strokeStyle = `rgba(${accentRgb}, ${pulse.alpha * 0.45})`;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -195,7 +197,7 @@ export function ParticleConstellation() {
             const alpha = (1 - dist / 160) * 0.15;
             ctx.strokeStyle =
               n.gold || m.gold
-                ? `rgba(212, 175, 55, ${alpha * 1.2})`
+                ? `rgba(${accentRgb}, ${alpha * 1.2})`
                 : `rgba(255, 255, 255, ${alpha})`;
             ctx.lineWidth = 0.7;
             ctx.beginPath();
@@ -211,7 +213,7 @@ export function ParticleConstellation() {
         const pdist = Math.hypot(pdx, pdy);
         if (pdist < 195) {
           const alpha = (1 - pdist / 195) * 0.34;
-          ctx.strokeStyle = `rgba(212, 175, 55, ${alpha})`;
+          ctx.strokeStyle = `rgba(${accentRgb}, ${alpha})`;
           ctx.lineWidth = 0.9;
           ctx.beginPath();
           ctx.moveTo(n.x, n.y);
@@ -219,7 +221,7 @@ export function ParticleConstellation() {
           ctx.stroke();
         }
 
-        ctx.fillStyle = n.gold ? 'rgba(212, 175, 55, 0.64)' : 'rgba(255, 255, 255, 0.38)';
+        ctx.fillStyle = n.gold ? `rgba(${accentRgb}, 0.64)` : 'rgba(255, 255, 255, 0.38)';
         ctx.beginPath();
         ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
         ctx.fill();

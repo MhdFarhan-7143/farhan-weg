@@ -95,8 +95,8 @@ export function VideoSlotModal({
         className="relative w-full max-w-3xl luxury-surface rounded-2xl overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-[#D4AF37]/20">
-          <div className="flex items-center gap-3 text-xs text-[#D4AF37] font-medium">
+        <div className="flex items-center justify-between gap-4 px-6 py-4 border-b border-accent/20">
+          <div className="flex items-center gap-3 text-xs text-accent font-medium">
             <span>{category}</span>
             {videoId && (
               <>
@@ -104,7 +104,7 @@ export function VideoSlotModal({
                 <button
                   type="button"
                   onClick={() => setMode(mode === 'play' ? 'edit' : 'play')}
-                  className="text-[#F5F2EA] hover:text-[#D4AF37] underline underline-offset-4 cursor-pointer"
+                  className="text-[#F5F2EA] hover:text-accent underline underline-offset-4 cursor-pointer"
                 >
                   {mode === 'play' ? 'Edit Video Details' : 'Switch to Player'}
                 </button>
@@ -116,7 +116,7 @@ export function VideoSlotModal({
             type="button"
             onClick={onClose}
             aria-label="Close video dialog"
-            className="inline-flex items-center justify-center w-9 h-9 text-[#F5F2EA] hover:text-[#D4AF37] rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center justify-center w-9 h-9 text-[#F5F2EA] hover:text-accent rounded-lg transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
@@ -165,7 +165,7 @@ export function VideoSlotModal({
                 Update Video Slot
               </h3>
               <p className="mt-1 text-sm text-[#B5AFA2]">
-                Paste a real YouTube or Shorts URL from <span className="text-[#D4AF37]">@depthsofislam</span>. The thumbnail is fetched automatically unless you provide a custom thumbnail URL.
+                Paste a real YouTube or Shorts URL from <span className="text-accent">@depthsofislam</span>. The thumbnail is fetched automatically unless you provide a custom thumbnail URL.
               </p>
             </div>
 
@@ -180,7 +180,7 @@ export function VideoSlotModal({
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Enter your YouTube video title"
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-[#D4AF37]/25 rounded-lg text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-accent/25 rounded-lg text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
                 />
               </div>
 
@@ -192,7 +192,7 @@ export function VideoSlotModal({
                   id="video-category"
                   value={category}
                   onChange={(e) => setCategory(e.target.value as Exclude<VideoCategory, 'All'>)}
-                  className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-[#D4AF37]/25 rounded-lg text-[#F5F2EA] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                  className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-accent/25 rounded-lg text-[#F5F2EA] focus:outline-none focus:ring-2 focus:ring-accent"
                 >
                   {SLOT_CATEGORIES.map((cat) => (
                     <option key={cat} value={cat}>
@@ -213,7 +213,7 @@ export function VideoSlotModal({
                 value={youtubeUrl}
                 onChange={(e) => setYoutubeUrl(e.target.value)}
                 placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/shorts/..."
-                className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-[#D4AF37]/25 rounded-lg text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-accent/25 rounded-lg text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
@@ -227,7 +227,7 @@ export function VideoSlotModal({
                 value={customThumbnail}
                 onChange={(e) => setCustomThumbnail(e.target.value)}
                 placeholder="Leave blank to use official YouTube thumbnail"
-                className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-[#D4AF37]/25 rounded-lg text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-accent/25 rounded-lg text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 
@@ -240,7 +240,7 @@ export function VideoSlotModal({
                 rows={2}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-[#D4AF37]/25 rounded-lg text-[#F5F2EA] focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-accent/25 rounded-lg text-[#F5F2EA] focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
 

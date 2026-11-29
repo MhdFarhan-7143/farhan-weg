@@ -68,7 +68,7 @@ export function LanguageGate({
             type="button"
             onClick={closeLanguageGate}
             aria-label="Close language selector"
-            className="absolute top-5 right-5 w-10 h-10 rounded-full border border-white/15 hover:border-[#D4AF37] text-zinc-400 hover:text-[#D4AF37] flex items-center justify-center transition-colors cursor-pointer"
+            className="absolute top-5 right-5 w-10 h-10 rounded-full border border-white/15 hover:border-accent text-zinc-400 hover:text-accent flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -80,7 +80,7 @@ export function LanguageGate({
             initial={prefersReducedMotion ? false : {opacity: 0, y: -8}}
             animate={{opacity: 1, y: 0}}
             transition={{duration: 0.45, delay: 0.1}}
-            className="inline-flex items-center gap-2.5 text-xs font-mono uppercase tracking-[0.2em] text-[#D4AF37]"
+            className="inline-flex items-center gap-2.5 text-xs font-mono uppercase tracking-[0.2em] text-accent"
           >
             <motion.span
               animate={prefersReducedMotion ? undefined : {rotate: 360}}
@@ -114,18 +114,18 @@ export function LanguageGate({
               onChange={(e) => setSearchQuery(e.target.value)}
               disabled={isTranslating}
               placeholder={t.gate.searchPlaceholder}
-              className="w-full pl-11 pr-4 py-3 text-sm bg-[#080808] border border-white/15 rounded-full text-[#F5F2EA] placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] disabled:opacity-60"
+              className="w-full pl-11 pr-4 py-3 text-sm bg-[#080808] border border-white/15 rounded-full text-[#F5F2EA] placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-60"
             />
           </div>
         </div>
 
         {/* Live Translation Loading State */}
         {isTranslating && translatingTarget && (
-          <div className="mt-6 flex items-center justify-center gap-3 py-4 px-5 rounded-xl bg-[#D4AF37]/10 border border-[#D4AF37]/35 text-sm text-[#F5F2EA]">
-            <Loader2 className="w-4 h-4 text-[#D4AF37] animate-spin shrink-0" />
+          <div className="mt-6 flex items-center justify-center gap-3 py-4 px-5 rounded-xl bg-accent/10 border border-accent/35 text-sm text-[#F5F2EA]">
+            <Loader2 className="w-4 h-4 text-accent animate-spin shrink-0" />
             <span>
               {t.gate.translatingStatus}{' '}
-              <strong className="text-[#D4AF37]">
+              <strong className="text-accent">
                 {translatingTarget.nativeName} ({translatingTarget.name})
               </strong>
               ...
@@ -176,15 +176,15 @@ export function LanguageGate({
                         onClick={() => void selectLanguage(item.code)}
                         className={`text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer disabled:opacity-50 ${
                           active
-                            ? 'bg-[#D4AF37]/15 border-[#D4AF37] text-[#F5F2EA]'
-                            : 'bg-white/[0.03] border-white/10 hover:border-[#D4AF37]/55 text-[#F5F2EA]'
+                            ? 'bg-accent/15 border-accent text-[#F5F2EA]'
+                            : 'bg-white/[0.03] border-white/10 hover:border-accent/55 text-[#F5F2EA]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-medium text-sm truncate">
                             {item.nativeName}
                           </span>
-                          {active && <Check className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />}
+                          {active && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
                         </div>
                         <div className="text-[11px] text-zinc-400 truncate mt-0.5">
                           {item.name}
@@ -199,7 +199,7 @@ export function LanguageGate({
             <>
               {/* Featured Instant Languages */}
               <div>
-                <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#D4AF37] mb-3">
+                <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-accent mb-3">
                   {t.gate.featuredTitle}
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2.5">
@@ -213,15 +213,15 @@ export function LanguageGate({
                         onClick={() => void selectLanguage(item.code)}
                         className={`text-left px-3.5 py-2.5 rounded-xl border transition-colors cursor-pointer disabled:opacity-50 ${
                           active
-                            ? 'bg-[#D4AF37]/15 border-[#D4AF37] text-[#F5F2EA]'
-                            : 'bg-white/[0.03] border-white/10 hover:border-[#D4AF37]/60 text-[#F5F2EA]'
+                            ? 'bg-accent/15 border-accent text-[#F5F2EA]'
+                            : 'bg-white/[0.03] border-white/10 hover:border-accent/60 text-[#F5F2EA]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-2">
                           <span className="font-medium text-sm truncate">
                             {item.nativeName}
                           </span>
-                          {active && <Check className="w-3.5 h-3.5 text-[#D4AF37] shrink-0" />}
+                          {active && <Check className="w-3.5 h-3.5 text-accent shrink-0" />}
                         </div>
                         <div className="text-[11px] text-zinc-400 truncate mt-0.5">
                           {item.name}
@@ -236,7 +236,7 @@ export function LanguageGate({
               <div className="pt-2 border-t border-white/10">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="inline-flex items-center gap-2 text-xs text-zinc-400">
-                    <Globe className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <Globe className="w-3.5 h-3.5 text-accent" />
                     <span>{languages.length} languages available</span>
                   </div>
 
@@ -246,7 +246,7 @@ export function LanguageGate({
                         type="button"
                         disabled={isTranslating}
                         onClick={onReplayIntro}
-                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-[#D4AF37] bg-white/[0.03] border border-white/15 hover:border-[#D4AF37]/50 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                        className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-accent bg-white/[0.03] border border-white/15 hover:border-accent/50 rounded-full transition-colors cursor-pointer whitespace-nowrap"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>Replay Intro</span>
@@ -257,7 +257,7 @@ export function LanguageGate({
                       type="button"
                       disabled={isTranslating}
                       onClick={() => setShowAllLanguages((prev) => !prev)}
-                      className="px-4 py-1.5 text-xs font-medium text-[#D4AF37] bg-white/[0.03] border border-[#D4AF37]/30 hover:border-[#D4AF37] rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                      className="px-4 py-1.5 text-xs font-medium text-accent bg-white/[0.03] border border-accent/30 hover:border-accent rounded-full transition-colors cursor-pointer whitespace-nowrap"
                     >
                       {showAllLanguages ? t.gate.hideAllButton : t.gate.showAllButton}
                     </button>
@@ -276,8 +276,8 @@ export function LanguageGate({
                           onClick={() => void selectLanguage(item.code)}
                           className={`text-left px-3 py-2 rounded-xl border transition-colors cursor-pointer disabled:opacity-50 ${
                             active
-                              ? 'bg-[#D4AF37]/15 border-[#D4AF37] text-[#F5F2EA]'
-                              : 'bg-white/[0.02] border-white/10 hover:border-[#D4AF37]/55 text-[#F5F2EA]'
+                              ? 'bg-accent/15 border-accent text-[#F5F2EA]'
+                              : 'bg-white/[0.02] border-white/10 hover:border-accent/55 text-[#F5F2EA]'
                           }`}
                         >
                           <div className="text-xs font-medium truncate">

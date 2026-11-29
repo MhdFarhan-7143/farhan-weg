@@ -13,7 +13,13 @@ const DISCIPLINE_META = [
   {href: '#contact', icon: Compass, previewCode: '✦ 8-FOLD'},
 ];
 
-export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride?: string[]}) {
+export function AboutSection({
+  aboutParagraphsOverride,
+  aboutArtImageOverride,
+}: {
+  aboutParagraphsOverride?: string[];
+  aboutArtImageOverride?: string;
+}) {
   const prefersReducedMotion = useReducedMotion();
   const {t} = useLanguage();
   const [hoveredNum, setHoveredNum] = useState<string | null>(null);
@@ -66,7 +72,7 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
               </div>
 
               <div className="luxury-surface rounded-2xl p-5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#D4AF37]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">
                   {t.about.memorisedLabel}
                 </div>
                 <div className="mt-2 font-display text-base font-bold text-[#F5F2EA]">
@@ -78,7 +84,7 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
               </div>
 
               <div className="luxury-surface rounded-2xl p-5">
-                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-[#D4AF37]">
+                <div className="font-mono text-[10px] uppercase tracking-[0.16em] text-accent">
                   {t.about.learningLabel}
                 </div>
                 <div className="mt-2 font-display text-base font-bold text-[#F5F2EA]">
@@ -102,7 +108,7 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
             <div className="luxury-surface rounded-2xl p-2.5">
               <div className="aspect-[4/4.3] w-full rounded-xl overflow-hidden border border-white/10">
                 <ResilientImage
-                  src={SITE_INFO.images.aboutArt}
+                  src={aboutArtImageOverride || SITE_INFO.images.aboutArt}
                   alt="Hand-drawn geometric artwork and reed pen calligraphy study on dark stone"
                   title="Arabic Calligraphy & Creative Art"
                   containerClassName="w-full h-full"
@@ -126,7 +132,7 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
                 whileInView={{opacity: 1, y: 0}}
                 viewport={{once: true, margin: '-50px'}}
                 transition={{duration: 0.4, delay: idx * 0.04, ease: [0.16, 1, 0.3, 1]}}
-                className="luxury-surface rounded-2xl p-6 hover:border-[#D4AF37]/40 transition-colors"
+                className="luxury-surface rounded-2xl p-6 hover:border-accent/40 transition-colors"
               >
                 <div className="font-mono text-xs text-zinc-500 tabular-nums">
                   {card.index}
@@ -179,12 +185,12 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
                       {item.num}
                     </span>
 
-                    <div className="w-11 h-11 rounded-xl bg-white/[0.03] border border-white/10 group-hover:border-[#D4AF37]/50 flex items-center justify-center text-zinc-300 group-hover:text-[#D4AF37] transition-colors shrink-0">
+                    <div className="w-11 h-11 rounded-xl bg-white/[0.03] border border-white/10 group-hover:border-accent/50 flex items-center justify-center text-zinc-300 group-hover:text-accent transition-colors shrink-0">
                       <Icon className="w-5 h-5" strokeWidth={1.6} />
                     </div>
 
                     <div>
-                      <h4 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F5F2EA] group-hover:text-[#D4AF37] transition-colors">
+                      <h4 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-[#F5F2EA] group-hover:text-accent transition-colors">
                         {item.title}
                       </h4>
                       <p className="mt-1 text-sm text-zinc-400 max-w-2xl leading-relaxed">
@@ -205,7 +211,7 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
                         VIEW
                       </div>
                       <div className="min-w-0">
-                        <div className="font-mono text-[9px] tracking-[0.18em] text-[#D4AF37]">
+                        <div className="font-mono text-[9px] tracking-[0.18em] text-accent">
                           {item.previewTag}
                         </div>
                         <div className="mt-0.5 font-display text-lg font-bold text-[#F5F2EA] truncate">
@@ -219,10 +225,10 @@ export function AboutSection({aboutParagraphsOverride}: {aboutParagraphsOverride
                   )}
 
                   <div className="flex items-center gap-4 self-end sm:self-center shrink-0">
-                    <span className="font-mono text-[11px] tracking-[0.18em] text-zinc-400 group-hover:text-[#D4AF37] transition-colors">
+                    <span className="font-mono text-[11px] tracking-[0.18em] text-zinc-400 group-hover:text-accent transition-colors">
                       {item.actionLabel}
                     </span>
-                    <span className="w-9 h-9 rounded-full border border-white/15 group-hover:border-[#D4AF37] group-hover:bg-[#D4AF37] text-zinc-300 group-hover:text-[#050505] flex items-center justify-center transition-colors">
+                    <span className="w-9 h-9 rounded-full border border-white/15 group-hover:border-accent group-hover:bg-accent text-zinc-300 group-hover:text-[#050505] flex items-center justify-center transition-colors">
                       <ArrowUpRight className="w-4 h-4" />
                     </span>
                   </div>

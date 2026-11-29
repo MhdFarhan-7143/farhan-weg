@@ -1,35 +1,91 @@
-import {ArrowUpRight, Instagram, Youtube} from 'lucide-react';
+import {
+  ArrowUpRight,
+  BookOpen,
+  Globe,
+  Instagram,
+  Link2,
+  MessageCircle,
+  Send,
+  Share2,
+  Youtube,
+} from 'lucide-react';
 import {motion, useReducedMotion} from 'motion/react';
-import {SITE_INFO} from '../data/siteContent';
+import {
+  SITE_INFO,
+  safeExternalUrl,
+  type CustomLinkIcon,
+  type CustomLinkItem,
+} from '../data/siteContent';
 import {useLanguage} from '../i18n/LanguageContext';
 import {ParticleTitle} from './ParticleTitle';
 
-export function SocialSection() {
+const LINK_ICONS: Record<CustomLinkIcon, typeof Globe> = {
+  globe: Globe,
+  youtube: Youtube,
+  instagram: Instagram,
+  send: Send,
+  message: MessageCircle,
+  book: BookOpen,
+  share: Share2,
+  link: Link2,
+};
+
+export function SocialSection({
+  youtubeUrlOverride,
+  youtubeHandleOverride,
+  instagramUrlOverride,
+  instagramHandleOverride,
+  customLinks = [],
+}: {
+  youtubeUrlOverride?: string;
+  youtubeHandleOverride?: string;
+  instagramUrlOverride?: string;
+  instagramHandleOverride?: string;
+  customLinks?: CustomLinkItem[];
+}) {
   const {t} = useLanguage();
   const prefersReducedMotion = useReducedMotion();
 
-  const socialChannels = [
+  const baseChannels = [
     {
-      index: '01',
+      id: 'default-youtube',
       name: t.social.youtubeName,
-      handle: SITE_INFO.youtubeHandle,
-      url: SITE_INFO.youtubeUrl,
+      handle: youtubeHandleOverride || SITE_INFO.youtubeHandle,
+      url: youtubeUrlOverride || SITE_INFO.youtubeUrl,
       subtitle: t.social.youtubeSubtitle,
       description: t.social.youtubeDesc,
       actionLabel: t.social.youtubeAction,
       icon: Youtube,
     },
     {
-      index: '02',
+      id: 'default-instagram',
       name: t.social.instagramName,
-      handle: SITE_INFO.instagramHandle,
-      url: SITE_INFO.instagramUrl,
+      handle: instagramHandleOverride || SITE_INFO.instagramHandle,
+      url: instagramUrlOverride || SITE_INFO.instagramUrl,
       subtitle: t.social.instagramSubtitle,
       description: t.social.instagramDesc,
       actionLabel: t.social.instagramAction,
       icon: Instagram,
     },
   ];
+
+  const extraChannels = customLinks
+    .filter((item) => item.enabled && Boolean(safeExternalUrl(item.url)))
+    .map((item) => ({
+      id: item.id,
+      name: item.title || 'Link',
+      handle: item.handle,
+      url: safeExternalUrl(item.url) || '#',
+      subtitle: item.subtitle || 'Official Link',
+      description: item.description,
+      actionLabel: item.actionLabel || 'Open Link',
+      icon: LINK_ICONS[item.icon] || Globe,
+    }));
+
+  const socialChannels = [...baseChannels, ...extraChannels].map((ch, idx) => ({
+    ...ch,
+    index: String(idx + 1).padStart(2, '0'),
+  }));
 
   return (
     <section
@@ -40,7 +96,7 @@ export function SocialSection() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-8 border-b border-white/10">
           <div>
             <ParticleTitle text="CONNECT" maxWidth={400} />
-            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[#F5F2EA]">
+            <h2 className="font-display text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-page)]">
               {t.social.heading}
             </h2>
             <p className="mt-2 text-sm sm:text-base text-zinc-400 max-w-2xl">
@@ -54,7 +110,7 @@ export function SocialSection() {
             const Icon = channel.icon;
             return (
               <motion.a
-                key={channel.index}
+                key={channel.id}
                 href={channel.url}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -62,17 +118,17 @@ export function SocialSection() {
                 whileInView={{opacity: 1, y: 0}}
                 viewport={{once: true, margin: '-60px'}}
                 transition={{duration: 0.45, delay: idx * 0.06, ease: [0.16, 1, 0.3, 1]}}
-                className="group relative luxury-surface rounded-2xl p-7 sm:p-9 overflow-hidden flex flex-col justify-between gap-8 hover:border-[#D4AF37]/55 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+                className="group relative luxury-surface rounded-2xl p-7 sm:p-9 overflow-hidden flex flex-col justify-between gap-8 hover:border-accent/55 transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
-                {/* Subtle hover gold radial glow */}
+                {/* Subtle hover ambient glow */}
                 <div
                   aria-hidden="true"
-                  className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-[#D4AF37]/0 group-hover:bg-[#D4AF37]/10 blur-3xl transition-colors duration-300"
+                  className="pointer-events-none absolute -top-20 -right-20 w-56 h-56 rounded-full bg-accent/0 group-hover:bg-accent/10 blur-3xl transition-colors duration-300"
                 />
 
                 <div className="relative space-y-5">
                   <div className="flex items-start justify-between gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/12 group-hover:border-[#D4AF37]/60 flex items-center justify-center text-[#D4AF37] transition-colors">
+                    <div className="w-12 h-12 rounded-2xl bg-white/[0.04] border border-white/12 group-hover:border-accent/60 flex items-center justify-center text-accent transition-colors">
                       <Icon className="w-6 h-6" strokeWidth={1.7} />
                     </div>
                     <span className="font-mono text-xs text-zinc-500 tabular-nums">
@@ -81,28 +137,32 @@ export function SocialSection() {
                   </div>
 
                   <div>
-                    <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-[#D4AF37]">
+                    <div className="font-mono text-[11px] uppercase tracking-[0.18em] text-accent">
                       {channel.subtitle}
                     </div>
                     <div className="mt-1.5 flex flex-wrap items-baseline gap-3">
-                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-[#F5F2EA] group-hover:text-[#D4AF37] transition-colors">
+                      <h3 className="font-display text-2xl sm:text-3xl font-bold text-[var(--text-page)] group-hover:text-accent transition-colors">
                         {channel.name}
                       </h3>
-                      <span dir="ltr" className="font-mono text-xs text-zinc-400">
-                        {channel.handle}
-                      </span>
+                      {channel.handle && (
+                        <span dir="ltr" className="font-mono text-xs text-zinc-400">
+                          {channel.handle}
+                        </span>
+                      )}
                     </div>
-                    <p className="mt-3 text-sm leading-relaxed text-zinc-400">
-                      {channel.description}
-                    </p>
+                    {channel.description && (
+                      <p className="mt-3 text-sm leading-relaxed text-zinc-400">
+                        {channel.description}
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 <div className="relative pt-5 border-t border-white/10 flex items-center justify-between gap-4">
-                  <span className="text-xs font-semibold text-[#F5F2EA] group-hover:text-[#D4AF37] transition-colors">
+                  <span className="text-xs font-semibold text-[var(--text-page)] group-hover:text-accent transition-colors">
                     {channel.actionLabel}
                   </span>
-                  <span className="w-9 h-9 rounded-full border border-white/15 group-hover:border-[#D4AF37] group-hover:bg-[#D4AF37] text-zinc-300 group-hover:text-[#050505] flex items-center justify-center transition-colors">
+                  <span className="w-9 h-9 rounded-full border border-white/15 group-hover:border-accent group-hover:bg-accent text-zinc-300 group-hover:text-[#050505] flex items-center justify-center transition-colors">
                     <ArrowUpRight className="w-4 h-4" />
                   </span>
                 </div>

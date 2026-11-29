@@ -200,7 +200,9 @@ function sanitizeMediaUrl(raw: unknown): string {
   const trimmed = raw.trim();
   if (!trimmed) return '';
   if (
-    (trimmed.startsWith('/assets/') || trimmed.startsWith('/api/uploads/')) &&
+    (trimmed.startsWith('/assets/') ||
+      trimmed.startsWith('/api/uploads/') ||
+      trimmed.startsWith('/src/assets/')) &&
     !trimmed.includes('..')
   ) {
     return trimmed.slice(0, 320);
@@ -241,6 +243,24 @@ const VALID_CATEGORIES = new Set([
   'YouTube Shorts',
 ]);
 
+const VALID_THEMES = new Set([
+  'gold-obsidian',
+  'silver-black',
+  'emerald-obsidian',
+  'bronze-obsidian',
+]);
+
+const VALID_LINK_ICONS = new Set([
+  'globe',
+  'youtube',
+  'instagram',
+  'send',
+  'message',
+  'book',
+  'share',
+  'link',
+]);
+
 interface InquiryRecord {
   id: string;
   fullName: string;
@@ -250,6 +270,37 @@ interface InquiryRecord {
   createdAt: string;
   emailDelivered: boolean;
   read?: boolean;
+}
+
+interface StoredSiteLock {
+  enabled: boolean;
+  title: string;
+  message: string;
+  passcodeHash?: string;
+  passcodeSalt?: string;
+}
+
+interface StoredCustomLink {
+  id: string;
+  title: string;
+  subtitle: string;
+  handle: string;
+  url: string;
+  description: string;
+  actionLabel: string;
+  icon: string;
+  enabled: boolean;
+}
+
+interface StoredSiteFeatures {
+  startupIntro: boolean;
+  languageGate: boolean;
+  mouseEffects: boolean;
+  showAbout: boolean;
+  showMission: boolean;
+  showVideos: boolean;
+  showContact: boolean;
+  showSocial: boolean;
 }
 
 interface StoredSiteOverrides {
@@ -263,15 +314,43 @@ interface StoredSiteOverrides {
     description: string;
   }>;
   heroIntro?: string;
+  heroSubtitle?: string;
+  locationText?: string;
+  publicEmail?: string;
   missionStatement?: string;
   aboutParagraphs?: string[];
   publicName?: string;
   profilePortrait?: string;
+  aboutArtImage?: string;
+  missionQuranImage?: string;
+  youtubeUrl?: string;
+  youtubeHandle?: string;
+  instagramUrl?: string;
+  instagramHandle?: string;
+  customLinks?: StoredCustomLink[];
+  themeId?: string;
+  siteLock?: StoredSiteLock;
+  features?: StoredSiteFeatures;
   adminShortcut?: {
     ctrl: boolean;
     shift: boolean;
     alt: boolean;
     key: string;
+  };
+}
+
+function toPublicSiteData(stored: StoredSiteOverrides) {
+  const {siteLock, ...rest} = stored;
+  return {
+    ...rest,
+    siteLock: siteLock
+      ? {
+          enabled: Boolean(siteLock.enabled),
+          title: siteLock.title,
+          message: siteLock.message,
+          hasPasscode: Boolean(siteLock.passcodeHash && siteLock.passcodeSalt),
+        }
+      : undefined,
   };
 }
 
@@ -339,10 +418,45 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
 
   app.use(express.json({limit: '64kb'}));
 
-  // Public site overrides (videos, profile identity & editable copy)
+  // Public site overrides (sanitized so private lock passcode hashes are never exposed)
   app.get('/api/site-data', (_req, res) => {
     const stored = readJsonFile<StoredSiteOverrides>(SITE_FILE, {});
-    res.json(stored);
+    res.json(toPublicSiteData(stored));
+  });
+
+  // Verify visitor unlock passcode when Website Lock is enabled with a passcode
+  app.post('/api/site-unlock', (req, res) => {
+    const clientIp = req.ip || 'unknown';
+    if (isRateLimited(authRateBuckets, clientIp, 15, 10 * 60 * 1000)) {
+      res.status(429).json({ok: false, error: 'Too many attempts. Please wait a few minutes.'});
+      return;
+    }
+
+    const stored = readJsonFile<StoredSiteOverrides>(SITE_FILE, {});
+    const lock = stored.siteLock;
+    if (!lock?.enabled || !lock.passcodeHash || !lock.passcodeSalt) {
+      res.status(400).json({ok: false, error: 'Visitor passcode unlock is not enabled.'});
+      return;
+    }
+
+    const body = req.body as Record<string, unknown> | undefined;
+    const passcode = typeof body?.passcode === 'string' ? body.passcode : '';
+    if (!passcode) {
+      res.status(400).json({ok: false, error: 'Please enter the access passcode.'});
+      return;
+    }
+
+    const valid = verifyStoredPasscode(passcode, {
+      salt: lock.passcodeSalt,
+      hash: lock.passcodeHash,
+      createdAt: '',
+    });
+    if (!valid) {
+      res.status(401).json({ok: false, error: 'Incorrect access passcode.'});
+      return;
+    }
+
+    res.json({ok: true});
   });
 
   // Serve uploaded portrait images with strict filename & directory confinement
@@ -638,6 +752,20 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
     if (typeof body?.heroIntro === 'string') {
       updated.heroIntro = body.heroIntro.trim().slice(0, 600);
     }
+    if (typeof body?.heroSubtitle === 'string') {
+      updated.heroSubtitle = body.heroSubtitle.trim().slice(0, 140);
+    }
+    if (typeof body?.locationText === 'string') {
+      updated.locationText = body.locationText.trim().slice(0, 140);
+    }
+    if (typeof body?.publicEmail === 'string') {
+      const cleanedEmail = body.publicEmail.trim().slice(0, 254);
+      if (cleanedEmail && !isValidEmail(cleanedEmail)) {
+        res.status(400).json({error: 'Please enter a valid public contact email address.'});
+        return;
+      }
+      updated.publicEmail = cleanedEmail;
+    }
     if (typeof body?.missionStatement === 'string') {
       updated.missionStatement = body.missionStatement.trim().slice(0, 600);
     }
@@ -656,10 +784,136 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
     if (typeof body?.profilePortrait === 'string') {
       const safePortrait = sanitizeMediaUrl(body.profilePortrait);
       if (!safePortrait) {
-        res.status(400).json({error: 'Please provide a valid photo URL or upload an image.'});
+        res.status(400).json({error: 'Please provide a valid profile photo URL or upload an image.'});
         return;
       }
       updated.profilePortrait = safePortrait;
+    }
+    if (typeof body?.aboutArtImage === 'string') {
+      const safeAboutArt = sanitizeMediaUrl(body.aboutArtImage);
+      if (!safeAboutArt) {
+        res.status(400).json({error: 'Please provide a valid About Artwork photo URL or upload an image.'});
+        return;
+      }
+      updated.aboutArtImage = safeAboutArt;
+    }
+    if (typeof body?.missionQuranImage === 'string') {
+      const safeMissionImg = sanitizeMediaUrl(body.missionQuranImage);
+      if (!safeMissionImg) {
+        res.status(400).json({error: 'Please provide a valid Mission photo URL or upload an image.'});
+        return;
+      }
+      updated.missionQuranImage = safeMissionImg;
+    }
+    if (typeof body?.youtubeUrl === 'string') {
+      const safeYt = sanitizeHttpUrl(body.youtubeUrl);
+      if (body.youtubeUrl.trim() && !safeYt) {
+        res.status(400).json({error: 'Please enter a valid YouTube URL (https://...).'});
+        return;
+      }
+      if (safeYt) updated.youtubeUrl = safeYt;
+    }
+    if (typeof body?.youtubeHandle === 'string') {
+      updated.youtubeHandle = body.youtubeHandle.trim().slice(0, 80);
+    }
+    if (typeof body?.instagramUrl === 'string') {
+      const safeIg = sanitizeHttpUrl(body.instagramUrl);
+      if (body.instagramUrl.trim() && !safeIg) {
+        res.status(400).json({error: 'Please enter a valid Instagram URL (https://...).'});
+        return;
+      }
+      if (safeIg) updated.instagramUrl = safeIg;
+    }
+    if (typeof body?.instagramHandle === 'string') {
+      updated.instagramHandle = body.instagramHandle.trim().slice(0, 80);
+    }
+    if (Array.isArray(body?.customLinks)) {
+      const sanitizedLinks: StoredCustomLink[] = [];
+      for (let i = 0; i < Math.min(body.customLinks.length, 16); i++) {
+        const raw = body.customLinks[i];
+        const obj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+        const safeUrl = sanitizeHttpUrl(obj.url);
+        if (!safeUrl) {
+          res.status(400).json({
+            error: `Custom link #${i + 1} needs a valid https:// or http:// URL.`,
+          });
+          return;
+        }
+        const rawIcon = typeof obj.icon === 'string' ? obj.icon.trim() : 'globe';
+        sanitizedLinks.push({
+          id:
+            typeof obj.id === 'string' && obj.id.trim()
+              ? obj.id.trim().slice(0, 64)
+              : `link-${Date.now()}-${i}`,
+          title:
+            typeof obj.title === 'string' && obj.title.trim()
+              ? obj.title.trim().slice(0, 80)
+              : 'Custom Link',
+          subtitle:
+            typeof obj.subtitle === 'string' ? obj.subtitle.trim().slice(0, 60) : 'Official Link',
+          handle: typeof obj.handle === 'string' ? obj.handle.trim().slice(0, 80) : '',
+          url: safeUrl,
+          description:
+            typeof obj.description === 'string' ? obj.description.trim().slice(0, 260) : '',
+          actionLabel:
+            typeof obj.actionLabel === 'string' && obj.actionLabel.trim()
+              ? obj.actionLabel.trim().slice(0, 48)
+              : 'Visit Link',
+          icon: VALID_LINK_ICONS.has(rawIcon) ? rawIcon : 'globe',
+          enabled: typeof obj.enabled === 'boolean' ? obj.enabled : true,
+        });
+      }
+      updated.customLinks = sanitizedLinks;
+    }
+    if (typeof body?.themeId === 'string') {
+      if (!VALID_THEMES.has(body.themeId)) {
+        res.status(400).json({error: 'Unknown website color theme selected.'});
+        return;
+      }
+      updated.themeId = body.themeId;
+    }
+    if (body?.features && typeof body.features === 'object' && !Array.isArray(body.features)) {
+      const f = body.features as Record<string, unknown>;
+      updated.features = {
+        startupIntro: typeof f.startupIntro === 'boolean' ? f.startupIntro : true,
+        languageGate: typeof f.languageGate === 'boolean' ? f.languageGate : true,
+        mouseEffects: typeof f.mouseEffects === 'boolean' ? f.mouseEffects : true,
+        showAbout: typeof f.showAbout === 'boolean' ? f.showAbout : true,
+        showMission: typeof f.showMission === 'boolean' ? f.showMission : true,
+        showVideos: typeof f.showVideos === 'boolean' ? f.showVideos : true,
+        showContact: typeof f.showContact === 'boolean' ? f.showContact : true,
+        showSocial: typeof f.showSocial === 'boolean' ? f.showSocial : true,
+      };
+    }
+    if (body?.siteLock && typeof body.siteLock === 'object' && !Array.isArray(body.siteLock)) {
+      const lockObj = body.siteLock as Record<string, unknown>;
+      const prevLock = current.siteLock;
+      const nextLock: StoredSiteLock = {
+        enabled: Boolean(lockObj.enabled),
+        title:
+          typeof lockObj.title === 'string' && lockObj.title.trim()
+            ? lockObj.title.trim().slice(0, 140)
+            : 'Website Temporarily Locked',
+        message:
+          typeof lockObj.message === 'string' && lockObj.message.trim()
+            ? lockObj.message.trim().slice(0, 600)
+            : "Assalamu Alaikum. This website is currently paused for updates and will reopen soon, Insha'Allah.",
+      };
+      const newVisitorPass =
+        typeof body.siteLockPasscode === 'string' ? body.siteLockPasscode : '';
+      if (newVisitorPass.length > 0) {
+        if (newVisitorPass.length < 4 || newVisitorPass.length > 128) {
+          res.status(400).json({error: 'Visitor unlock passcode must be 4–128 characters.'});
+          return;
+        }
+        const {salt, hash} = hashPasscode(newVisitorPass);
+        nextLock.passcodeSalt = salt;
+        nextLock.passcodeHash = hash;
+      } else if (!body.clearSiteLockPasscode && prevLock?.passcodeHash && prevLock?.passcodeSalt) {
+        nextLock.passcodeSalt = prevLock.passcodeSalt;
+        nextLock.passcodeHash = prevLock.passcodeHash;
+      }
+      updated.siteLock = nextLock;
     }
     if (body?.adminShortcut && typeof body.adminShortcut === 'object' && !Array.isArray(body.adminShortcut)) {
       const sc = body.adminShortcut as Record<string, unknown>;
@@ -677,7 +931,7 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
     }
 
     writeJsonFile(SITE_FILE, updated);
-    res.json(updated);
+    res.json(toPublicSiteData(updated));
   });
 
   // Reset overrides (Admin only)
@@ -755,8 +1009,17 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
       .split(',')
       .map((item) => item.trim())
       .filter((item) => isValidEmail(item));
+    const storedSite = readJsonFile<StoredSiteOverrides>(SITE_FILE, {});
+    const customEmail =
+      typeof storedSite.publicEmail === 'string' && isValidEmail(storedSite.publicEmail)
+        ? storedSite.publicEmail
+        : '';
     const recipientEmails =
-      configuredRecipients.length > 0 ? configuredRecipients : DEFAULT_RECIPIENT_EMAILS;
+      configuredRecipients.length > 0
+        ? configuredRecipients
+        : customEmail
+          ? Array.from(new Set([customEmail, ...DEFAULT_RECIPIENT_EMAILS]))
+          : DEFAULT_RECIPIENT_EMAILS;
     let emailDelivered = false;
 
     if (resendKey) {

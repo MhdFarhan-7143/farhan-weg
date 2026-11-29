@@ -1,5 +1,6 @@
 import {useEffect, useRef} from 'react';
 import {useReducedMotion} from 'motion/react';
+import {getLiveThemeRgb} from '../data/siteContent';
 
 interface TrailSpark {
   x: number;
@@ -234,6 +235,7 @@ export function MouseExperience() {
 
     let rafId = 0;
     const render = () => {
+      const {accentRgb} = getLiveThemeRgb();
       ctx.clearRect(0, 0, width, height);
 
       // Spring interpolation for silky orbital reticle
@@ -244,7 +246,7 @@ export function MouseExperience() {
       currentOpacity += (targetOpacity - currentOpacity) * 0.16;
       angle += cursorMode === 'interactive' ? 0.032 : 0.015;
 
-      // 1. Hairline golden cursor ribbon trail
+      // 1. Hairline metallic cursor ribbon trail
       for (let i = ribbon.length - 1; i >= 0; i--) {
         ribbon[i].alpha *= 0.87;
         if (ribbon[i].alpha < 0.02) {
@@ -259,7 +261,7 @@ export function MouseExperience() {
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(curr.x, curr.y);
-          ctx.strokeStyle = `rgba(212, 175, 55, ${curr.alpha * progress * 0.55})`;
+          ctx.strokeStyle = `rgba(${accentRgb}, ${curr.alpha * progress * 0.55})`;
           ctx.lineWidth = 1.25 * progress;
           ctx.stroke();
         }
@@ -281,7 +283,7 @@ export function MouseExperience() {
         }
         const alpha = (1 - progress) * 0.85;
         ctx.fillStyle = s.gold
-          ? `rgba(212, 175, 55, ${alpha})`
+          ? `rgba(${accentRgb}, ${alpha})`
           : `rgba(245, 242, 234, ${alpha * 0.85})`;
         ctx.beginPath();
         ctx.arc(s.x, s.y, s.size * (1 - progress * 0.4), 0, Math.PI * 2);
@@ -299,7 +301,7 @@ export function MouseExperience() {
         }
         ctx.beginPath();
         ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(212, 175, 55, ${p.alpha})`;
+        ctx.strokeStyle = `rgba(${accentRgb}, ${p.alpha})`;
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
@@ -313,8 +315,8 @@ export function MouseExperience() {
         // Subtle warm glow aura behind ring when hovering interactive controls
         if (cursorMode === 'interactive' || cursorMode === 'media') {
           const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, currentRadius * 1.4);
-          glow.addColorStop(0, 'rgba(212, 175, 55, 0.16)');
-          glow.addColorStop(1, 'rgba(212, 175, 55, 0)');
+          glow.addColorStop(0, `rgba(${accentRgb}, 0.16)`);
+          glow.addColorStop(1, `rgba(${accentRgb}, 0)`);
           ctx.fillStyle = glow;
           ctx.beginPath();
           ctx.arc(0, 0, currentRadius * 1.4, 0, Math.PI * 2);
@@ -326,14 +328,14 @@ export function MouseExperience() {
         ctx.arc(0, 0, currentRadius, 0, Math.PI * 2);
         ctx.strokeStyle =
           cursorMode === 'interactive' || cursorMode === 'media'
-            ? 'rgba(212, 175, 55, 0.68)'
+            ? `rgba(${accentRgb}, 0.68)`
             : 'rgba(245, 242, 234, 0.24)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        // Rotating segmented gold orbital arcs
+        // Rotating segmented orbital arcs
         ctx.rotate(angle);
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.92)';
+        ctx.strokeStyle = `rgba(${accentRgb}, 0.92)`;
         ctx.lineWidth = 1.4;
         ctx.beginPath();
         ctx.arc(0, 0, currentRadius + 3.5, -0.45, 0.45);
@@ -344,7 +346,7 @@ export function MouseExperience() {
         ctx.stroke();
 
         // Twin orbiting micro diamond dots
-        ctx.fillStyle = '#D4AF37';
+        ctx.fillStyle = `rgb(${accentRgb})`;
         ctx.beginPath();
         ctx.arc(currentRadius + 3.5, 0, 1.4, 0, Math.PI * 2);
         ctx.arc(-(currentRadius + 3.5), 0, 1.4, 0, Math.PI * 2);

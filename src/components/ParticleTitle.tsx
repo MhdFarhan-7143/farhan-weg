@@ -1,4 +1,5 @@
 import {useEffect, useRef} from 'react';
+import {getLiveThemeRgb} from '../data/siteContent';
 
 interface ParticleTitleProps {
   text?: string;
@@ -15,7 +16,8 @@ interface DotParticle {
   vx: number;
   vy: number;
   size: number;
-  color: string;
+  isAccent: boolean;
+  dotAlpha: number;
 }
 
 export function ParticleTitle({
@@ -48,6 +50,7 @@ export function ParticleTitle({
     let running = false;
 
     const drawFrame = () => {
+      const {accentRgb} = getLiveThemeRgb();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, width, height);
 
@@ -63,7 +66,7 @@ export function ParticleTitle({
       if (hovering && !reducedMotion) {
         ctx.beginPath();
         ctx.arc(pointerX, pointerY, 26, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+        ctx.strokeStyle = `rgba(${accentRgb}, 0.25)`;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -104,7 +107,9 @@ export function ParticleTitle({
           }
         }
 
-        ctx.fillStyle = p.color;
+        ctx.fillStyle = p.isAccent
+          ? `rgba(${accentRgb}, ${p.dotAlpha})`
+          : `rgba(245, 242, 234, ${p.dotAlpha})`;
         ctx.fillRect(p.x, p.y, p.size, p.size);
       }
 
@@ -161,7 +166,7 @@ export function ParticleTitle({
           if (alpha > 110 && nextRand() > 0.25) {
             const ox = x + (nextRand() - 0.5) * 1.4;
             const oy = y + (nextRand() - 0.5) * 1.4;
-            const isGold = nextRand() < 0.16;
+            const isAccent = nextRand() < 0.16;
             const dotAlpha = 0.55 + nextRand() * 0.45;
             dots.push({
               ox,
@@ -171,9 +176,8 @@ export function ParticleTitle({
               vx: 0,
               vy: 0,
               size: 1.4,
-              color: isGold
-                ? `rgba(212, 175, 55, ${dotAlpha})`
-                : `rgba(245, 242, 234, ${dotAlpha})`,
+              isAccent,
+              dotAlpha,
             });
           }
         }
@@ -198,6 +202,10 @@ export function ParticleTitle({
       startLoop();
     };
 
+    const handleThemeChange = () => {
+      drawFrame();
+    };
+
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(buildParticles);
     } else {
@@ -206,11 +214,13 @@ export function ParticleTitle({
 
     canvas.addEventListener('pointermove', handlePointerMove);
     canvas.addEventListener('pointerleave', handlePointerLeave);
+    window.addEventListener('site-theme-change', handleThemeChange);
 
     return () => {
       window.cancelAnimationFrame(rafId);
       canvas.removeEventListener('pointermove', handlePointerMove);
       canvas.removeEventListener('pointerleave', handlePointerLeave);
+      window.removeEventListener('site-theme-change', handleThemeChange);
     };
   }, [lineKey, fontSize, maxWidth]);
 

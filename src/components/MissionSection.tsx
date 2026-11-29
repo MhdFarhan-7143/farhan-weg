@@ -44,9 +44,11 @@ const NODE_LAYOUT: Record<
 
 export function MissionSection({
   missionStatementOverride,
+  missionQuranImageOverride,
   publicNameOverride,
 }: {
   missionStatementOverride?: string;
+  missionQuranImageOverride?: string;
   publicNameOverride?: string;
 }) {
   const {t} = useLanguage();
@@ -86,7 +88,7 @@ export function MissionSection({
             <div>
               <ParticleTitle text="MY MISSION" maxWidth={440} />
 
-              <div className="flex items-center gap-2.5 text-xs font-medium text-[#D4AF37]">
+              <div className="flex items-center gap-2.5 text-xs font-medium text-accent">
                 <KhatamMedallion className="w-4 h-4 shrink-0 animate-gold-pulse" />
                 <span>{t.mission.kicker}</span>
               </div>
@@ -102,7 +104,7 @@ export function MissionSection({
 
             <div className="mt-10 pt-6 border-t border-white/10 flex flex-wrap items-center justify-between gap-4 text-xs sm:text-sm text-zinc-400">
               <span>{t.mission.footerLeft}</span>
-              <span className="text-[#D4AF37] font-medium">{publicNameOverride || t.hero.name}</span>
+              <span className="text-accent font-medium">{publicNameOverride || t.hero.name}</span>
             </div>
           </div>
 
@@ -110,7 +112,7 @@ export function MissionSection({
           <div className="lg:col-span-5 min-h-[280px] lg:min-h-0 border-t lg:border-t-0 lg:border-s border-white/10">
             <div className="relative h-full w-full">
               <ResilientImage
-                src={SITE_INFO.images.missionQuran}
+                src={missionQuranImageOverride || SITE_INFO.images.missionQuran}
                 alt="Open Holy Quran resting on a carved wooden stand in warm golden light"
                 title={t.mission.heading}
                 containerClassName="w-full h-full lg:h-full"
@@ -179,7 +181,7 @@ export function MissionSection({
                     y1="150"
                     x2={node.svgX}
                     y2={node.svgY}
-                    stroke={isSelected ? 'rgba(212,175,55,0.75)' : 'rgba(255,255,255,0.12)'}
+                    stroke={isSelected ? 'rgba(var(--accent-rgb),0.75)' : 'rgba(255,255,255,0.12)'}
                     strokeWidth={isSelected ? 1.5 : 1}
                     strokeDasharray={isSelected ? undefined : '4 5'}
                   />
@@ -191,7 +193,7 @@ export function MissionSection({
             <button
               type="button"
               onClick={() => setSelectedNodeId(null)}
-              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full bg-[#F5F2EA] text-[#050505] shadow-[0_0_50px_rgba(212,175,55,0.28)] ring-4 ring-white/5 flex flex-col items-center justify-center text-center p-3 cursor-pointer transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+              className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-28 h-28 rounded-full bg-[#F5F2EA] text-[#050505] shadow-[0_0_50px_rgba(var(--accent-rgb),0.28)] ring-4 ring-white/5 flex flex-col items-center justify-center text-center p-3 cursor-pointer transition-transform duration-150 hover:scale-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <span className="font-display text-xs font-extrabold tracking-wider uppercase leading-tight">
                 {activeNode ? activeNode.label : t.mission.orbitalCenterLabel}
@@ -208,8 +210,8 @@ export function MissionSection({
                   onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
                   className={`absolute ${node.positionClass} px-4 py-2 rounded-lg font-mono text-[11px] tracking-wider border transition-all duration-150 cursor-pointer whitespace-nowrap shadow-lg ${
                     isSelected
-                      ? 'bg-[#D4AF37] text-[#050505] border-[#D4AF37] font-semibold scale-105'
-                      : 'bg-[#0C0C0C]/95 text-zinc-300 border-white/15 hover:border-[#D4AF37]/65 hover:text-[#F5F2EA]'
+                      ? 'bg-accent text-[#050505] border-accent font-semibold scale-105'
+                      : 'bg-[#0C0C0C]/95 text-zinc-300 border-white/15 hover:border-accent/65 hover:text-[#F5F2EA]'
                   }`}
                 >
                   {node.label}
@@ -229,7 +231,7 @@ export function MissionSection({
                   onClick={() => setSelectedNodeId(isSelected ? null : node.id)}
                   className={`px-3 py-2.5 rounded-lg text-xs font-medium border text-start transition-colors cursor-pointer ${
                     isSelected
-                      ? 'bg-[#D4AF37] text-[#050505] border-[#D4AF37] font-semibold'
+                      ? 'bg-accent text-[#050505] border-accent font-semibold'
                       : 'bg-white/[0.03] text-zinc-300 border-white/10'
                   }`}
                 >

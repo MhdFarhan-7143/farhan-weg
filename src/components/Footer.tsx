@@ -1,19 +1,50 @@
 import {ArrowUp, Globe, Lock} from 'lucide-react';
-import {SITE_INFO, buildGmailComposeUrl} from '../data/siteContent';
+import {
+  DEFAULT_SITE_FEATURES,
+  SITE_INFO,
+  buildGmailComposeUrl,
+  safeExternalUrl,
+  type CustomLinkItem,
+  type SiteFeatureToggles,
+} from '../data/siteContent';
 import {useLanguage} from '../i18n/LanguageContext';
 import {KhatamMedallion} from './IslamicPattern';
 
 export function Footer({
   onOpenAdmin,
-  adminShortcutLabel,
   publicNameOverride,
+  publicEmailOverride,
+  locationOverride,
+  youtubeUrlOverride,
+  youtubeHandleOverride,
+  instagramUrlOverride,
+  instagramHandleOverride,
+  customLinks = [],
+  features = DEFAULT_SITE_FEATURES,
 }: {
   onOpenAdmin?: () => void;
   adminShortcutLabel?: string;
   publicNameOverride?: string;
+  publicEmailOverride?: string;
+  locationOverride?: string;
+  youtubeUrlOverride?: string;
+  youtubeHandleOverride?: string;
+  instagramUrlOverride?: string;
+  instagramHandleOverride?: string;
+  customLinks?: CustomLinkItem[];
+  features?: SiteFeatureToggles;
 }) {
   const {t, language, openLanguageGate} = useLanguage();
   const year = new Date().getFullYear();
+
+  const activeEmail = publicEmailOverride || SITE_INFO.email;
+  const activeYtUrl = youtubeUrlOverride || SITE_INFO.youtubeUrl;
+  const activeYtHandle = youtubeHandleOverride || SITE_INFO.youtubeHandle;
+  const activeIgUrl = instagramUrlOverride || SITE_INFO.instagramUrl;
+  const activeIgHandle = instagramHandleOverride || SITE_INFO.instagramHandle;
+  const activeCustomLinks = customLinks.filter(
+    (item) => item.enabled && Boolean(safeExternalUrl(item.url)),
+  );
 
   const scrollToTop = () => {
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -25,8 +56,8 @@ export function Footer({
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 items-start">
           {/* Brand Summary */}
           <div className="md:col-span-5 space-y-3">
-            <div className="inline-flex items-center gap-2.5 font-display text-base font-bold tracking-[0.08em] uppercase text-[#F5F2EA]">
-              <KhatamMedallion className="w-4 h-4 text-[#D4AF37]" />
+            <div className="inline-flex items-center gap-2.5 font-display text-base font-bold tracking-[0.08em] uppercase text-[var(--text-page)]">
+              <KhatamMedallion className="w-4 h-4 text-accent" />
               <span>{publicNameOverride || t.hero.name}</span>
             </div>
             <p className="text-xs sm:text-sm leading-relaxed text-zinc-400 max-w-sm">
@@ -41,30 +72,45 @@ export function Footer({
             </div>
             <ul className="space-y-2 text-xs text-zinc-300">
               <li>
-                <a href="#home" className="hover:text-[#D4AF37] transition-colors">
+                <a href="#home" className="hover:text-accent transition-colors">
                   {t.nav.home}
                 </a>
               </li>
-              <li>
-                <a href="#about" className="hover:text-[#D4AF37] transition-colors">
-                  {t.nav.about}
-                </a>
-              </li>
-              <li>
-                <a href="#mission" className="hover:text-[#D4AF37] transition-colors">
-                  {t.nav.mission}
-                </a>
-              </li>
-              <li>
-                <a href="#videos" className="hover:text-[#D4AF37] transition-colors">
-                  {t.nav.videos}
-                </a>
-              </li>
-              <li>
-                <a href="#contact" className="hover:text-[#D4AF37] transition-colors">
-                  {t.nav.contact}
-                </a>
-              </li>
+              {features.showAbout && (
+                <li>
+                  <a href="#about" className="hover:text-accent transition-colors">
+                    {t.nav.about}
+                  </a>
+                </li>
+              )}
+              {features.showMission && (
+                <li>
+                  <a href="#mission" className="hover:text-accent transition-colors">
+                    {t.nav.mission}
+                  </a>
+                </li>
+              )}
+              {features.showVideos && (
+                <li>
+                  <a href="#videos" className="hover:text-accent transition-colors">
+                    {t.nav.videos}
+                  </a>
+                </li>
+              )}
+              {features.showSocial && (
+                <li>
+                  <a href="#social" className="hover:text-accent transition-colors">
+                    {t.nav.social}
+                  </a>
+                </li>
+              )}
+              {features.showContact && (
+                <li>
+                  <a href="#contact" className="hover:text-accent transition-colors">
+                    {t.nav.contact}
+                  </a>
+                </li>
+              )}
             </ul>
           </div>
 
@@ -76,54 +122,69 @@ export function Footer({
             <ul className="space-y-2 text-xs text-zinc-300">
               <li>
                 <a
-                  href={SITE_INFO.youtubeUrl}
+                  href={activeYtUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#D4AF37] transition-colors"
+                  className="hover:text-accent transition-colors"
                 >
-                  {t.social.youtubeName} ({SITE_INFO.youtubeHandle})
+                  {t.social.youtubeName} ({activeYtHandle})
                 </a>
               </li>
               <li>
                 <a
-                  href={SITE_INFO.instagramUrl}
+                  href={activeIgUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="hover:text-[#D4AF37] transition-colors"
+                  className="hover:text-accent transition-colors"
                 >
-                  {t.social.instagramName} ({SITE_INFO.instagramHandle})
+                  {t.social.instagramName} ({activeIgHandle})
                 </a>
               </li>
+              {activeCustomLinks.map((link) => (
+                <li key={link.id}>
+                  <a
+                    href={safeExternalUrl(link.url) || '#'}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-accent transition-colors"
+                  >
+                    {link.title}
+                    {link.handle ? ` (${link.handle})` : ''}
+                  </a>
+                </li>
+              ))}
               <li>
                 <a
-                  href={buildGmailComposeUrl({to: SITE_INFO.email})}
+                  href={buildGmailComposeUrl({to: activeEmail})}
                   target="_blank"
                   rel="noopener noreferrer"
                   dir="ltr"
-                  className="hover:text-[#D4AF37] transition-colors"
+                  className="hover:text-accent transition-colors"
                 >
-                  {SITE_INFO.email}
+                  {activeEmail}
                 </a>
               </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={openLanguageGate}
-                  className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-[#D4AF37] transition-colors cursor-pointer"
-                >
-                  <Globe className="w-3 h-3 text-[#D4AF37]" />
-                  <span>
-                    {t.footer.changeLanguage} ({language.nativeName})
-                  </span>
-                </button>
-              </li>
+              {features.languageGate && (
+                <li>
+                  <button
+                    type="button"
+                    onClick={openLanguageGate}
+                    className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-accent transition-colors cursor-pointer"
+                  >
+                    <Globe className="w-3 h-3 text-accent" />
+                    <span>
+                      {t.footer.changeLanguage} ({language.nativeName})
+                    </span>
+                  </button>
+                </li>
+              )}
               {onOpenAdmin && (
                 <li>
                   <button
                     type="button"
                     onClick={onOpenAdmin}
                     title="Open Admin Portal"
-                    className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-[#D4AF37] transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1.5 text-zinc-500 hover:text-accent transition-colors cursor-pointer"
                   >
                     <Lock className="w-3 h-3" />
                     <span>{t.footer.adminPortal}</span>
@@ -138,7 +199,7 @@ export function Footer({
             <button
               type="button"
               onClick={scrollToTop}
-              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-zinc-300 hover:text-[#D4AF37] bg-white/[0.03] border border-white/12 hover:border-[#D4AF37]/50 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+              className="inline-flex items-center gap-2 px-4 py-2 text-xs font-medium text-zinc-300 hover:text-accent bg-white/[0.03] border border-white/12 hover:border-accent/50 rounded-full transition-colors cursor-pointer whitespace-nowrap"
             >
               <span>{t.footer.returnToTop}</span>
               <ArrowUp className="w-3.5 h-3.5" />
@@ -150,7 +211,7 @@ export function Footer({
           <div className="tabular-nums">
             © {year} {publicNameOverride || t.hero.name}. {t.footer.rightsReserved}
           </div>
-          <div>{t.hero.location}</div>
+          <div>{locationOverride || t.hero.location}</div>
         </div>
       </div>
     </footer>

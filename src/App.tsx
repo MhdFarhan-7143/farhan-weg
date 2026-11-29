@@ -1,6 +1,6 @@
 import {useCallback, useEffect, useState} from 'react';
 import {AboutSection} from './components/AboutSection';
-import {AdminPortal, type SiteOverrides} from './components/AdminPortal';
+import {AdminPortal} from './components/AdminPortal';
 import {ContactSection} from './components/ContactSection';
 import {Footer} from './components/Footer';
 import {Header} from './components/Header';
@@ -10,27 +10,50 @@ import {MissionSection} from './components/MissionSection';
 import {MouseExperience} from './components/MouseExperience';
 import {ParticleBandSection} from './components/ParticleBandSection';
 import {ParticleConstellation} from './components/ParticleConstellation';
+import {SiteLockedScreen} from './components/SiteLockedScreen';
 import {SocialSection} from './components/SocialSection';
 import {StartupIntro} from './components/StartupIntro';
 import {VideosSection} from './components/VideosSection';
 import {
   DEFAULT_ADMIN_SHORTCUT,
+  DEFAULT_SITE_FEATURES,
+  DEFAULT_SITE_LOCK,
   DEFAULT_VIDEO_SLOTS,
   SITE_INFO,
+  applyThemeToDocument,
   formatAdminShortcut,
   matchesAdminShortcut,
   normalizeAdminShortcut,
+  normalizeCustomLinks,
+  normalizeSiteFeatures,
+  normalizeSiteLock,
+  normalizeThemeId,
+  safeExternalUrl,
   sanitizeMediaUrl,
+  type SiteOverrides,
 } from './data/siteContent';
 import {LanguageProvider, useLanguage} from './i18n/LanguageContext';
 
 const DEFAULT_SITE_DATA: SiteOverrides = {
   videoSlots: DEFAULT_VIDEO_SLOTS,
   heroIntro: SITE_INFO.heroIntro,
+  heroSubtitle: SITE_INFO.heroSubtitle,
+  locationText: SITE_INFO.location,
+  publicEmail: SITE_INFO.email,
   missionStatement: SITE_INFO.missionStatement,
   aboutParagraphs: SITE_INFO.aboutParagraphs,
   publicName: SITE_INFO.publicName,
   profilePortrait: SITE_INFO.images.profilePortrait,
+  aboutArtImage: SITE_INFO.images.aboutArt,
+  missionQuranImage: SITE_INFO.images.missionQuran,
+  youtubeUrl: SITE_INFO.youtubeUrl,
+  youtubeHandle: SITE_INFO.youtubeHandle,
+  instagramUrl: SITE_INFO.instagramUrl,
+  instagramHandle: SITE_INFO.instagramHandle,
+  customLinks: [],
+  themeId: 'gold-obsidian',
+  siteLock: DEFAULT_SITE_LOCK,
+  features: DEFAULT_SITE_FEATURES,
   adminShortcut: DEFAULT_ADMIN_SHORTCUT,
 };
 
@@ -41,12 +64,18 @@ function isAdminPath(): boolean {
 function PortfolioShell() {
   const {isGateOpen} = useLanguage();
   const [siteData, setSiteData] = useState<SiteOverrides>(DEFAULT_SITE_DATA);
+  const [siteDataLoaded, setSiteDataLoaded] = useState(false);
+  const [visitorUnlocked, setVisitorUnlocked] = useState(false);
   const [hasCustomCopy, setHasCustomCopy] = useState({
     heroIntro: false,
+    heroSubtitle: false,
+    locationText: false,
     missionStatement: false,
     aboutParagraphs: false,
     publicName: false,
     profilePortrait: false,
+    aboutArtImage: false,
+    missionQuranImage: false,
   });
   const [isAdminRoute, setIsAdminRoute] = useState<boolean>(() => isAdminPath());
   const [showIntro, setShowIntro] = useState<boolean>(() => !isAdminPath());
@@ -54,6 +83,22 @@ function PortfolioShell() {
   useEffect(() => {
     document.documentElement.classList.add('dark');
   }, []);
+
+  useEffect(() => {
+    applyThemeToDocument(siteData.themeId);
+  }, [siteData.themeId]);
+
+  const computeCustomFlags = useCallback((next: SiteOverrides) => ({
+    heroIntro: next.heroIntro.trim() !== SITE_INFO.heroIntro.trim(),
+    heroSubtitle: next.heroSubtitle.trim() !== SITE_INFO.heroSubtitle.trim(),
+    locationText: next.locationText.trim() !== SITE_INFO.location.trim(),
+    missionStatement: next.missionStatement.trim() !== SITE_INFO.missionStatement.trim(),
+    aboutParagraphs: next.aboutParagraphs.join('\n') !== SITE_INFO.aboutParagraphs.join('\n'),
+    publicName: next.publicName.trim() !== SITE_INFO.publicName,
+    profilePortrait: next.profilePortrait.trim() !== SITE_INFO.images.profilePortrait,
+    aboutArtImage: next.aboutArtImage.trim() !== SITE_INFO.images.aboutArt,
+    missionQuranImage: next.missionQuranImage.trim() !== SITE_INFO.images.missionQuran,
+  }), []);
 
   const openPortal = useCallback(() => {
     setIsAdminRoute(true);
@@ -77,60 +122,105 @@ function PortfolioShell() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Load persisted site overrides (videos & editable copy)
+  // Load persisted site overrides
   useEffect(() => {
     let cancelled = false;
     fetch('/api/site-data')
       .then((res) => (res.ok ? res.json() : null))
       .then((data: Partial<SiteOverrides> | null) => {
-        if (cancelled || !data) return;
-        const customHero =
-          typeof data.heroIntro === 'string' &&
-          Boolean(data.heroIntro.trim()) &&
-          data.heroIntro.trim() !== SITE_INFO.heroIntro.trim();
-        const customMission =
-          typeof data.missionStatement === 'string' &&
-          Boolean(data.missionStatement.trim()) &&
-          data.missionStatement.trim() !== SITE_INFO.missionStatement.trim();
-        const customAbout =
-          Array.isArray(data.aboutParagraphs) &&
-          data.aboutParagraphs.length > 0 &&
-          data.aboutParagraphs.join('\n') !== SITE_INFO.aboutParagraphs.join('\n');
-        const cleanedPublicName =
-          typeof data.publicName === 'string' ? data.publicName.trim() : '';
-        const customName =
-          Boolean(cleanedPublicName) && cleanedPublicName !== SITE_INFO.publicName;
-        const safePortrait = sanitizeMediaUrl(data.profilePortrait);
-        const customPortrait =
-          Boolean(safePortrait) && safePortrait !== SITE_INFO.images.profilePortrait;
+        if (cancelled) return;
+        if (!data) {
+          setSiteDataLoaded(true);
+          return;
+        }
 
-        setHasCustomCopy({
-          heroIntro: customHero,
-          missionStatement: customMission,
-          aboutParagraphs: customAbout,
-          publicName: customName,
-          profilePortrait: customPortrait,
-        });
+        const nextHeroIntro =
+          typeof data.heroIntro === 'string' && data.heroIntro.trim()
+            ? data.heroIntro.trim()
+            : SITE_INFO.heroIntro;
+        const nextHeroSubtitle =
+          typeof data.heroSubtitle === 'string' && data.heroSubtitle.trim()
+            ? data.heroSubtitle.trim()
+            : SITE_INFO.heroSubtitle;
+        const nextLocationText =
+          typeof data.locationText === 'string' && data.locationText.trim()
+            ? data.locationText.trim()
+            : SITE_INFO.location;
+        const nextPublicEmail =
+          typeof data.publicEmail === 'string' && data.publicEmail.trim()
+            ? data.publicEmail.trim()
+            : SITE_INFO.email;
+        const nextMission =
+          typeof data.missionStatement === 'string' && data.missionStatement.trim()
+            ? data.missionStatement.trim()
+            : SITE_INFO.missionStatement;
+        const nextAbout =
+          Array.isArray(data.aboutParagraphs) && data.aboutParagraphs.length > 0
+            ? data.aboutParagraphs
+            : SITE_INFO.aboutParagraphs;
+        const nextPublicName =
+          typeof data.publicName === 'string' && data.publicName.trim()
+            ? data.publicName.trim()
+            : SITE_INFO.publicName;
+        const nextPortrait =
+          sanitizeMediaUrl(data.profilePortrait) || SITE_INFO.images.profilePortrait;
+        const nextAboutArt =
+          sanitizeMediaUrl(data.aboutArtImage) || SITE_INFO.images.aboutArt;
+        const nextMissionImg =
+          sanitizeMediaUrl(data.missionQuranImage) || SITE_INFO.images.missionQuran;
+        const nextFeatures = normalizeSiteFeatures(data.features);
 
-        setSiteData({
+        const nextSite: SiteOverrides = {
           videoSlots:
             Array.isArray(data.videoSlots) && data.videoSlots.length > 0
               ? data.videoSlots
               : DEFAULT_VIDEO_SLOTS,
-          heroIntro: customHero ? data.heroIntro! : SITE_INFO.heroIntro,
-          missionStatement: customMission ? data.missionStatement! : SITE_INFO.missionStatement,
-          aboutParagraphs: customAbout ? data.aboutParagraphs! : SITE_INFO.aboutParagraphs,
-          publicName: customName ? cleanedPublicName : SITE_INFO.publicName,
-          profilePortrait: customPortrait ? safePortrait : SITE_INFO.images.profilePortrait,
+          heroIntro: nextHeroIntro,
+          heroSubtitle: nextHeroSubtitle,
+          locationText: nextLocationText,
+          publicEmail: nextPublicEmail,
+          missionStatement: nextMission,
+          aboutParagraphs: nextAbout,
+          publicName: nextPublicName,
+          profilePortrait: nextPortrait,
+          aboutArtImage: nextAboutArt,
+          missionQuranImage: nextMissionImg,
+          youtubeUrl:
+            (typeof data.youtubeUrl === 'string' && safeExternalUrl(data.youtubeUrl)) ||
+            SITE_INFO.youtubeUrl,
+          youtubeHandle:
+            typeof data.youtubeHandle === 'string' && data.youtubeHandle.trim()
+              ? data.youtubeHandle.trim()
+              : SITE_INFO.youtubeHandle,
+          instagramUrl:
+            (typeof data.instagramUrl === 'string' && safeExternalUrl(data.instagramUrl)) ||
+            SITE_INFO.instagramUrl,
+          instagramHandle:
+            typeof data.instagramHandle === 'string' && data.instagramHandle.trim()
+              ? data.instagramHandle.trim()
+              : SITE_INFO.instagramHandle,
+          customLinks: normalizeCustomLinks(data.customLinks),
+          themeId: normalizeThemeId(data.themeId),
+          siteLock: normalizeSiteLock(data.siteLock),
+          features: nextFeatures,
           adminShortcut: normalizeAdminShortcut(data.adminShortcut),
-        });
+        };
+
+        setSiteData(nextSite);
+        setHasCustomCopy(computeCustomFlags(nextSite));
+        if (!nextFeatures.startupIntro) {
+          setShowIntro(false);
+        }
+        setSiteDataLoaded(true);
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) setSiteDataLoaded(true);
+      });
 
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [computeCustomFlags]);
 
   // Global customizable shortcut listener to toggle Admin Portal
   useEffect(() => {
@@ -167,70 +257,134 @@ function PortfolioShell() {
         currentSite={siteData}
         onSiteUpdated={(next) => {
           setSiteData(next);
-          setHasCustomCopy({
-            heroIntro: next.heroIntro.trim() !== SITE_INFO.heroIntro.trim(),
-            missionStatement: next.missionStatement.trim() !== SITE_INFO.missionStatement.trim(),
-            aboutParagraphs: next.aboutParagraphs.join('\n') !== SITE_INFO.aboutParagraphs.join('\n'),
-            publicName: next.publicName.trim() !== SITE_INFO.publicName,
-            profilePortrait: next.profilePortrait.trim() !== SITE_INFO.images.profilePortrait,
-          });
+          setHasCustomCopy(computeCustomFlags(next));
+          if (!next.siteLock.enabled) {
+            setVisitorUnlocked(false);
+          }
         }}
         onExitPortal={exitPortal}
       />
     );
   }
 
+  const isLocked = siteDataLoaded && siteData.siteLock.enabled && !visitorUnlocked;
+  const introActive = siteData.features.startupIntro && showIntro;
+
   return (
-    <div className="relative min-h-screen flex flex-col bg-[#050505] text-[#F5F2EA]">
+    <div className="relative min-h-screen flex flex-col bg-[var(--bg-page)] text-[var(--text-page)]">
       <ParticleConstellation />
-      <MouseExperience />
+      {siteData.features.mouseEffects && <MouseExperience />}
 
-      {showIntro && (
-        <StartupIntro
-          publicName={hasCustomCopy.publicName ? siteData.publicName : undefined}
-          onComplete={() => setShowIntro(false)}
-        />
-      )}
-
-      {!showIntro && isGateOpen && (
-        <LanguageGate
-          publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
-          onReplayIntro={() => setShowIntro(true)}
-        />
-      )}
-
-      <div className="relative z-10 flex flex-col min-h-screen">
-        <Header publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined} />
-
-        <main className="flex-1">
-          <HeroSection
-            heroIntroOverride={hasCustomCopy.heroIntro ? siteData.heroIntro : undefined}
-            publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
-            profilePortraitOverride={
-              hasCustomCopy.profilePortrait ? siteData.profilePortrait : undefined
-            }
-          />
-          <ParticleBandSection />
-          <AboutSection
-            aboutParagraphsOverride={hasCustomCopy.aboutParagraphs ? siteData.aboutParagraphs : undefined}
-          />
-          <MissionSection
-            missionStatementOverride={
-              hasCustomCopy.missionStatement ? siteData.missionStatement : undefined
-            }
-            publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
-          />
-          <VideosSection slots={siteData.videoSlots} />
-          <ContactSection />
-          <SocialSection />
-        </main>
-
-        <Footer
+      {isLocked ? (
+        <SiteLockedScreen
+          publicName={siteData.publicName}
+          publicEmail={siteData.publicEmail}
+          siteLock={siteData.siteLock}
+          onUnlocked={() => setVisitorUnlocked(true)}
           onOpenAdmin={openPortal}
-          adminShortcutLabel={formatAdminShortcut(siteData.adminShortcut)}
-          publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
         />
-      </div>
+      ) : (
+        <>
+          {introActive && (
+            <StartupIntro
+              publicName={hasCustomCopy.publicName ? siteData.publicName : undefined}
+              onComplete={() => setShowIntro(false)}
+            />
+          )}
+
+          {!introActive && siteData.features.languageGate && isGateOpen && (
+            <LanguageGate
+              publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
+              onReplayIntro={siteData.features.startupIntro ? () => setShowIntro(true) : undefined}
+            />
+          )}
+
+          <div className="relative z-10 flex flex-col min-h-screen">
+            <Header
+              publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
+              features={siteData.features}
+            />
+
+            <main className="flex-1">
+              <HeroSection
+                heroIntroOverride={hasCustomCopy.heroIntro ? siteData.heroIntro : undefined}
+                heroSubtitleOverride={
+                  hasCustomCopy.heroSubtitle ? siteData.heroSubtitle : undefined
+                }
+                locationOverride={
+                  hasCustomCopy.locationText ? siteData.locationText : undefined
+                }
+                publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
+                profilePortraitOverride={
+                  hasCustomCopy.profilePortrait ? siteData.profilePortrait : undefined
+                }
+                showVideos={siteData.features.showVideos}
+                showLanguageSwitcher={siteData.features.languageGate}
+              />
+              <ParticleBandSection />
+              {siteData.features.showAbout && (
+                <AboutSection
+                  aboutParagraphsOverride={
+                    hasCustomCopy.aboutParagraphs ? siteData.aboutParagraphs : undefined
+                  }
+                  aboutArtImageOverride={
+                    hasCustomCopy.aboutArtImage ? siteData.aboutArtImage : undefined
+                  }
+                />
+              )}
+              {siteData.features.showMission && (
+                <MissionSection
+                  missionStatementOverride={
+                    hasCustomCopy.missionStatement ? siteData.missionStatement : undefined
+                  }
+                  missionQuranImageOverride={
+                    hasCustomCopy.missionQuranImage ? siteData.missionQuranImage : undefined
+                  }
+                  publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
+                />
+              )}
+              {siteData.features.showVideos && (
+                <VideosSection
+                  slots={siteData.videoSlots}
+                  youtubeUrlOverride={siteData.youtubeUrl}
+                  youtubeHandleOverride={siteData.youtubeHandle}
+                />
+              )}
+              {siteData.features.showContact && (
+                <ContactSection
+                  publicEmailOverride={siteData.publicEmail}
+                  locationOverride={
+                    hasCustomCopy.locationText ? siteData.locationText : undefined
+                  }
+                />
+              )}
+              {siteData.features.showSocial && (
+                <SocialSection
+                  youtubeUrlOverride={siteData.youtubeUrl}
+                  youtubeHandleOverride={siteData.youtubeHandle}
+                  instagramUrlOverride={siteData.instagramUrl}
+                  instagramHandleOverride={siteData.instagramHandle}
+                  customLinks={siteData.customLinks}
+                />
+              )}
+            </main>
+
+            <Footer
+              onOpenAdmin={openPortal}
+              adminShortcutLabel={formatAdminShortcut(siteData.adminShortcut)}
+              publicNameOverride={hasCustomCopy.publicName ? siteData.publicName : undefined}
+              publicEmailOverride={siteData.publicEmail}
+              locationOverride={hasCustomCopy.locationText ? siteData.locationText : undefined}
+              youtubeUrlOverride={siteData.youtubeUrl}
+              youtubeHandleOverride={siteData.youtubeHandle}
+              instagramUrlOverride={siteData.instagramUrl}
+              instagramHandleOverride={siteData.instagramHandle}
+              customLinks={siteData.customLinks}
+              features={siteData.features}
+            />
+          </div>
+        </>
+      )}
     </div>
   );
 }

@@ -5,6 +5,57 @@
   --font-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-accent: var(--accent);
+  --color-accent-light: var(--accent-light);
+  --color-accent-dark: var(--accent-dark);
+}
+
+:root {
+  --accent: #D4AF37;
+  --accent-light: #F5E6B3;
+  --accent-dark: #AA8220;
+  --accent-btn-start: #E2C15A;
+  --accent-btn-end: #B89124;
+  --accent-rgb: 212, 175, 55;
+  --accent-light-rgb: 245, 230, 179;
+  --bg-page: #050505;
+  --text-page: #F5F2EA;
+}
+
+html[data-site-theme="silver-black"] {
+  --accent: #CBD5E1;
+  --accent-light: #F8FAFC;
+  --accent-dark: #64748B;
+  --accent-btn-start: #E2E8F0;
+  --accent-btn-end: #94A3B8;
+  --accent-rgb: 203, 213, 225;
+  --accent-light-rgb: 248, 250, 252;
+  --bg-page: #030304;
+  --text-page: #F1F5F9;
+}
+
+html[data-site-theme="emerald-obsidian"] {
+  --accent: #34D399;
+  --accent-light: #A7F3D0;
+  --accent-dark: #059669;
+  --accent-btn-start: #6EE7B7;
+  --accent-btn-end: #10B981;
+  --accent-rgb: 52, 211, 153;
+  --accent-light-rgb: 167, 243, 208;
+  --bg-page: #040605;
+  --text-page: #ECFDF5;
+}
+
+html[data-site-theme="bronze-obsidian"] {
+  --accent: #D99B52;
+  --accent-light: #F5D6AA;
+  --accent-dark: #9A6324;
+  --accent-btn-start: #E7B373;
+  --accent-btn-end: #B4752E;
+  --accent-rgb: 217, 155, 82;
+  --accent-light-rgb: 245, 214, 170;
+  --bg-page: #050404;
+  --text-page: #F7F1E8;
 }
 
 @layer base {
@@ -12,21 +63,26 @@
     scroll-behavior: smooth;
     font-family: var(--font-sans);
     color-scheme: dark;
-    background-color: #050505;
-    color: #F5F2EA;
+    background-color: var(--bg-page);
+    color: var(--text-page);
   }
 
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+
+  ::selection {
+    background-color: var(--accent);
+    color: #050505;
+  }
 }
 
-/* Monochrome Pitch-Black + Glass + Metallic Gold Accent Surfaces */
+/* Monochrome Pitch-Black + Glass + Dynamic Metallic Accent Surfaces */
 .luxury-surface {
   background:
     radial-gradient(
       380px circle at var(--mx, -999px) var(--my, -999px),
-      rgba(212, 175, 55, 0.11),
+      rgba(var(--accent-rgb), 0.11),
       rgba(255, 255, 255, 0.024) 45%,
       transparent 72%
     ),
@@ -58,23 +114,23 @@
 }
 
 .gold-gradient-text {
-  background: linear-gradient(135deg, #F5E6B3 0%, #D4AF37 52%, #AA8220 100%);
+  background: linear-gradient(135deg, var(--accent-light) 0%, var(--accent) 52%, var(--accent-dark) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
 .gold-button {
-  background: linear-gradient(135deg, #E2C15A 0%, #D4AF37 55%, #B89124 100%);
+  background: linear-gradient(135deg, var(--accent-btn-start) 0%, var(--accent) 55%, var(--accent-btn-end) 100%);
   color: #080808;
-  box-shadow: 0 8px 28px -8px rgba(212, 175, 55, 0.35);
+  box-shadow: 0 8px 28px -8px rgba(var(--accent-rgb), 0.35);
   transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
   transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background 0.2s ease;
 }
 
 .gold-button:hover {
-  background: linear-gradient(135deg, #EDD074 0%, #DFBC48 55%, #C59D2B 100%);
-  box-shadow: 0 12px 34px -6px rgba(212, 175, 55, 0.5);
+  filter: brightness(1.07);
+  box-shadow: 0 12px 34px -6px rgba(var(--accent-rgb), 0.5);
 }
 
 @keyframes gold-shimmer {

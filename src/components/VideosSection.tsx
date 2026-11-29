@@ -17,6 +17,8 @@ import {VideoSlotModal} from './VideoSlotModal';
 
 interface VideosSectionProps {
   slots: VideoSlot[];
+  youtubeUrlOverride?: string;
+  youtubeHandleOverride?: string;
 }
 
 const CATEGORIES: VideoCategory[] = [
@@ -27,11 +29,17 @@ const CATEGORIES: VideoCategory[] = [
   'YouTube Shorts',
 ];
 
-export function VideosSection({slots}: VideosSectionProps) {
+export function VideosSection({
+  slots,
+  youtubeUrlOverride,
+  youtubeHandleOverride,
+}: VideosSectionProps) {
   const {t} = useLanguage();
   const prefersReducedMotion = useReducedMotion();
   const [activeCategory, setActiveCategory] = useState<VideoCategory>('All');
   const [selectedSlot, setSelectedSlot] = useState<VideoSlot | null>(null);
+  const ytUrl = youtubeUrlOverride || SITE_INFO.youtubeUrl;
+  const ytHandle = youtubeHandleOverride || SITE_INFO.youtubeHandle;
 
   const categoryLabels: Record<VideoCategory, string> = {
     All: t.videos.categories.all,
@@ -65,7 +73,7 @@ export function VideosSection({slots}: VideosSectionProps) {
           </div>
 
           <a
-            href={SITE_INFO.youtubeUrl}
+            href={ytUrl}
             target="_blank"
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 text-xs font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 self-start lg:self-auto"
@@ -84,9 +92,9 @@ export function VideosSection({slots}: VideosSectionProps) {
                 key={category}
                 type="button"
                 onClick={() => setActiveCategory(category)}
-                className={`px-4 py-1.5 text-xs font-medium rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37] ${
+                className={`px-4 py-1.5 text-xs font-medium rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                   active
-                    ? 'bg-[#D4AF37] text-[#050505] font-semibold shadow-sm'
+                    ? 'bg-accent text-[#050505] font-semibold shadow-sm'
                     : 'text-zinc-400 hover:text-[#F5F2EA]'
                 }`}
               >
@@ -124,7 +132,7 @@ export function VideosSection({slots}: VideosSectionProps) {
                 whileInView={{opacity: 1, y: 0}}
                 viewport={{once: true, margin: '-60px'}}
                 transition={{duration: 0.45, delay: index * 0.05, ease: [0.16, 1, 0.3, 1]}}
-                className="group luxury-surface rounded-2xl overflow-hidden flex flex-col hover:border-[#D4AF37]/50 transition-colors duration-200"
+                className="group luxury-surface rounded-2xl overflow-hidden flex flex-col hover:border-accent/50 transition-colors duration-200"
               >
                 <div
                   data-cursor="media"
@@ -152,7 +160,7 @@ export function VideosSection({slots}: VideosSectionProps) {
                   {/* Subtle architectural inner frame */}
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute inset-3 rounded-xl border border-white/[0.08] group-hover:border-[#D4AF37]/30 transition-colors"
+                    className="pointer-events-none absolute inset-3 rounded-xl border border-white/[0.08] group-hover:border-accent/30 transition-colors"
                   />
 
                   {isConfigured ? (
@@ -160,7 +168,7 @@ export function VideosSection({slots}: VideosSectionProps) {
                       type="button"
                       onClick={() => setSelectedSlot(slot)}
                       aria-label={`${t.videos.watchVideo}: ${slot.title}`}
-                      className="absolute inset-0 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+                      className="absolute inset-0 flex items-center justify-center cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <span className="inline-flex items-center justify-center w-16 h-16 rounded-full gold-button ring-8 ring-black/35 transition-transform duration-200 group-hover:scale-110">
                         <Play className="w-6 h-6 fill-current ml-0.5" />
@@ -172,7 +180,7 @@ export function VideosSection({slots}: VideosSectionProps) {
                       target="_blank"
                       rel="noopener noreferrer"
                       aria-label={`${t.videos.openOnYoutube}: ${localizedCategory}`}
-                      className="absolute inset-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+                      className="absolute inset-0 flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                     >
                       <span className="inline-flex items-center justify-center w-16 h-16 rounded-full gold-button ring-8 ring-black/35 transition-transform duration-200 group-hover:scale-110">
                         <Play className="w-6 h-6 fill-current ml-0.5" />
@@ -183,7 +191,7 @@ export function VideosSection({slots}: VideosSectionProps) {
 
                 <div className="p-6 sm:p-7 flex flex-col flex-1 justify-between gap-4">
                   <div>
-                    <div className="flex items-center gap-2 text-xs font-mono text-[#D4AF37]">
+                    <div className="flex items-center gap-2 text-xs font-mono text-accent">
                       <span>{localizedCategory}</span>
                       <span aria-hidden="true">·</span>
                       <span className="text-zinc-400">
@@ -191,7 +199,7 @@ export function VideosSection({slots}: VideosSectionProps) {
                       </span>
                     </div>
 
-                    <h3 className="mt-2.5 font-display text-xl sm:text-2xl font-bold text-[#F5F2EA] group-hover:text-[#D4AF37] transition-colors">
+                    <h3 className="mt-2.5 font-display text-xl sm:text-2xl font-bold text-[#F5F2EA] group-hover:text-accent transition-colors">
                       {isConfigured ? slot.title : displaySlotLabel}
                     </h3>
 
@@ -205,7 +213,7 @@ export function VideosSection({slots}: VideosSectionProps) {
                       <button
                         type="button"
                         onClick={() => setSelectedSlot(slot)}
-                        className="font-mono tracking-wider text-[#D4AF37] hover:underline underline-offset-4 cursor-pointer"
+                        className="font-mono tracking-wider text-accent hover:underline underline-offset-4 cursor-pointer"
                       >
                         {t.videos.watchVideo}
                       </button>
@@ -216,10 +224,10 @@ export function VideosSection({slots}: VideosSectionProps) {
                     )}
 
                     <a
-                      href={(isConfigured && safeExternalUrl(slot.youtubeUrl)) || SITE_INFO.youtubeUrl}
+                      href={(isConfigured && safeExternalUrl(slot.youtubeUrl)) || ytUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-[#D4AF37] transition-colors"
+                      className="inline-flex items-center gap-1.5 text-zinc-300 hover:text-accent transition-colors"
                     >
                       <span>{t.videos.openOnYoutube}</span>
                       <ExternalLink className="w-3.5 h-3.5" />

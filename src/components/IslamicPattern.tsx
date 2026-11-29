@@ -25,7 +25,7 @@ export function IslamicPattern({className = '', opacity = 0.06}: IslamicPatternP
               width="48"
               height="48"
               fill="none"
-              stroke="#D4AF37"
+              stroke="var(--accent)"
               strokeWidth="0.75"
             />
             <rect
@@ -34,7 +34,7 @@ export function IslamicPattern({className = '', opacity = 0.06}: IslamicPatternP
               width="48"
               height="48"
               fill="none"
-              stroke="#D4AF37"
+              stroke="var(--accent)"
               strokeWidth="0.75"
               transform="rotate(45 48 48)"
             />
@@ -43,7 +43,7 @@ export function IslamicPattern({className = '', opacity = 0.06}: IslamicPatternP
               cy="48"
               r="8"
               fill="none"
-              stroke="#D4AF37"
+              stroke="var(--accent)"
               strokeWidth="0.65"
             />
           </pattern>

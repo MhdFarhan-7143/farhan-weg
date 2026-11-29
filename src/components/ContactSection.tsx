@@ -12,7 +12,13 @@ type SubmitState =
   | {status: 'fallback'; reason: string}
   | {status: 'error'; message: string};
 
-export function ContactSection() {
+export function ContactSection({
+  publicEmailOverride,
+  locationOverride,
+}: {
+  publicEmailOverride?: string;
+  locationOverride?: string;
+}) {
   const {t} = useLanguage();
   const prefersReducedMotion = useReducedMotion();
   const [copied, setCopied] = useState(false);
@@ -21,10 +27,11 @@ export function ContactSection() {
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
   const [submitState, setSubmitState] = useState<SubmitState>({status: 'idle'});
+  const activeEmail = publicEmailOverride || SITE_INFO.email;
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(SITE_INFO.email);
+      await navigator.clipboard.writeText(activeEmail);
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
@@ -110,11 +117,11 @@ export function ContactSection() {
   };
 
   const gmailComposeHref = buildGmailComposeUrl({
-    to: SITE_INFO.email,
+    to: activeEmail,
     subject: subject.trim() || `Message from ${fullName.trim() || 'Website Visitor'}`,
     body: `Name: ${fullName.trim()}\nEmail: ${email.trim()}\n\n${message.trim()}`,
   });
-  const directGmailHref = buildGmailComposeUrl({to: SITE_INFO.email});
+  const directGmailHref = buildGmailComposeUrl({to: activeEmail});
 
   return (
     <section
@@ -155,16 +162,16 @@ export function ContactSection() {
               <button
                 type="button"
                 onClick={handleCopyEmail}
-                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#F5F2EA] bg-white/[0.04] border border-white/15 hover:border-[#D4AF37] rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-medium text-[#F5F2EA] bg-white/[0.04] border border-white/15 hover:border-accent rounded-full transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
                 {copied ? (
                   <>
-                    <Check className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <Check className="w-3.5 h-3.5 text-accent" />
                     <span>{t.contact.emailCopied}</span>
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 text-[#D4AF37]" />
+                    <Copy className="w-3.5 h-3.5 text-accent" />
                     <span>{t.contact.copyAddress}</span>
                   </>
                 )}
@@ -176,19 +183,19 @@ export function ContactSection() {
                 href={directGmailHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center gap-3 text-sm text-zinc-300 hover:text-[#D4AF37] transition-colors"
+                className="flex items-center gap-3 text-sm text-zinc-300 hover:text-accent transition-colors"
               >
-                <span className="w-9 h-9 rounded-full bg-white/[0.03] border border-white/10 flex items-center justify-center text-[#D4AF37] shrink-0">
+                <span className="w-9 h-9 rounded-full bg-white/[0.03] border border-white/10 flex items-center justify-center text-accent shrink-0">
                   <Mail className="w-4 h-4" />
                 </span>
-                <span dir="ltr">{SITE_INFO.email}</span>
+                <span dir="ltr">{activeEmail}</span>
               </a>
 
               <div className="flex items-center gap-3 text-sm text-zinc-400">
                 <span className="w-9 h-9 rounded-full bg-white/[0.03] border border-white/10 flex items-center justify-center text-zinc-400 shrink-0">
                   <MapPin className="w-4 h-4" />
                 </span>
-                <span>{t.hero.location}</span>
+                <span>{locationOverride || t.hero.location}</span>
               </div>
             </div>
           </motion.div>
@@ -203,7 +210,7 @@ export function ContactSection() {
           >
             {submitState.status === 'sent' ? (
               <div className="py-10 space-y-4">
-                <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#D4AF37]">
+                <div className="inline-flex items-center gap-2 text-sm font-semibold text-accent">
                   <Check className="w-4 h-4" />
                   <span>{t.contact.deliveredTitle}</span>
                 </div>
@@ -213,7 +220,7 @@ export function ContactSection() {
                 <button
                   type="button"
                   onClick={() => setSubmitState({status: 'idle'})}
-                  className="px-5 py-2.5 text-xs font-medium text-[#F5F2EA] bg-white/[0.04] border border-white/15 hover:border-[#D4AF37] rounded-full transition-colors cursor-pointer"
+                  className="px-5 py-2.5 text-xs font-medium text-[#F5F2EA] bg-white/[0.04] border border-white/15 hover:border-accent rounded-full transition-colors cursor-pointer"
                 >
                   {t.contact.sendAnother}
                 </button>
@@ -236,7 +243,7 @@ export function ContactSection() {
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder={t.contact.fullNamePlaceholder}
-                      className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                      className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
                     />
                   </div>
 
@@ -255,7 +262,7 @@ export function ContactSection() {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder={t.contact.emailPlaceholder}
-                      className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                      className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
                     />
                   </div>
                 </div>
@@ -275,7 +282,7 @@ export function ContactSection() {
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder={t.contact.subjectPlaceholder}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
 
@@ -294,7 +301,7 @@ export function ContactSection() {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder={t.contact.messagePlaceholder}
-                    className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-[#D4AF37] resize-y"
+                    className="w-full px-3.5 py-2.5 text-sm bg-[#050505] border border-white/12 rounded-xl text-[#F5F2EA] placeholder:text-zinc-600 focus:outline-none focus:ring-2 focus:ring-accent resize-y"
                   />
                 </div>
 
@@ -311,10 +318,10 @@ export function ContactSection() {
                 {submitState.status === 'fallback' && (
                   <div
                     role="status"
-                    className="space-y-3 text-xs text-[#F5F2EA] bg-[#0B0B0B] border border-[#D4AF37]/35 rounded-xl p-4"
+                    className="space-y-3 text-xs text-[#F5F2EA] bg-[#0B0B0B] border border-accent/35 rounded-xl p-4"
                   >
                     <div className="flex items-start gap-2">
-                      <AlertCircle className="w-4 h-4 text-[#D4AF37] shrink-0 mt-0.5" />
+                      <AlertCircle className="w-4 h-4 text-accent shrink-0 mt-0.5" />
                       <span className="text-zinc-300">{submitState.reason}</span>
                     </div>
                     <a
@@ -337,7 +344,7 @@ export function ContactSection() {
                   <button
                     type="submit"
                     disabled={submitState.status === 'sending'}
-                    className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+                    className="inline-flex items-center gap-2 px-6 py-2.5 text-sm font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60 cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     <span>
                       {submitState.status === 'sending'

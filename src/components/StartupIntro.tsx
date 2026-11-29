@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowRight, Sparkles} from 'lucide-react';
 import {motion, useReducedMotion} from 'motion/react';
-import {SITE_INFO} from '../data/siteContent';
+import {SITE_INFO, getLiveThemeRgb} from '../data/siteContent';
 
 interface StartupIntroProps {
   publicName?: string;
@@ -109,6 +109,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
     let rafId = 0;
 
     const render = (now: number) => {
+      const {accentRgb} = getLiveThemeRgb();
       const elapsed = now - startTime;
       const convergeProgress = Math.min(1, elapsed / 1700);
       const easedConverge = 1 - Math.pow(1 - convergeProgress, 3);
@@ -118,12 +119,12 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
       const cx = width / 2 + pointerOffsetRef.current.x;
       const cy = height / 2 + pointerOffsetRef.current.y;
 
-      // Ambient breathing gold nebula behind medallion
+      // Ambient breathing nebula behind medallion
       const breathe = Math.sin(elapsed * 0.0022) * 18;
       const glowRadius = exitingRef.current ? 460 : 140 + easedConverge * 210 + breathe;
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowRadius);
-      glow.addColorStop(0, 'rgba(212, 175, 55, 0.18)');
-      glow.addColorStop(0.45, 'rgba(212, 175, 55, 0.06)');
+      glow.addColorStop(0, `rgba(${accentRgb}, 0.18)`);
+      glow.addColorStop(0.45, `rgba(${accentRgb}, 0.06)`);
       glow.addColorStop(1, 'rgba(5, 5, 5, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
@@ -149,7 +150,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
         const alpha = Math.min(1, s.alpha * twinkle);
 
         ctx.fillStyle = s.gold
-          ? `rgba(212, 175, 55, ${alpha})`
+          ? `rgba(${accentRgb}, ${alpha})`
           : `rgba(245, 242, 234, ${alpha * 0.85})`;
         ctx.beginPath();
         ctx.arc(x, y, s.size, 0, Math.PI * 2);
@@ -164,14 +165,14 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           ctx.moveTo(x, y);
           ctx.lineTo(tailX, tailY);
           ctx.strokeStyle = s.gold
-            ? `rgba(212, 175, 55, ${alpha * 0.34})`
+            ? `rgba(${accentRgb}, ${alpha * 0.34})`
             : `rgba(245, 242, 234, ${alpha * 0.2})`;
           ctx.lineWidth = 0.85;
           ctx.stroke();
         }
       }
 
-      // Delicate constellation links among inner orbiting gold stars once settled
+      // Delicate constellation links among inner orbiting accent stars once settled
       if (!exitingRef.current && convergeProgress > 0.65) {
         const linkOpacity = Math.min(1, (convergeProgress - 0.65) / 0.35) * 0.14;
         ctx.lineWidth = 0.65;
@@ -180,7 +181,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           const b = coords[(i + 7) % 42];
           const d = Math.hypot(a.x - b.x, a.y - b.y);
           if (d < 130) {
-            ctx.strokeStyle = `rgba(212, 175, 55, ${linkOpacity * (1 - d / 130)})`;
+            ctx.strokeStyle = `rgba(${accentRgb}, ${linkOpacity * (1 - d / 130)})`;
             ctx.beginPath();
             ctx.moveTo(a.x, a.y);
             ctx.lineTo(b.x, b.y);
@@ -226,25 +227,25 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
             initial={{opacity: 0, scale: 0.85}}
             animate={{opacity: 0.55, scale: 1}}
             transition={{duration: 0.8, delay: 0.15}}
-            className="absolute top-0 left-0 w-7 h-7 border-t border-l border-[#D4AF37]/60"
+            className="absolute top-0 left-0 w-7 h-7 border-t border-l border-accent/60"
           />
           <motion.span
             initial={{opacity: 0, scale: 0.85}}
             animate={{opacity: 0.55, scale: 1}}
             transition={{duration: 0.8, delay: 0.25}}
-            className="absolute top-0 right-0 w-7 h-7 border-t border-r border-[#D4AF37]/60"
+            className="absolute top-0 right-0 w-7 h-7 border-t border-r border-accent/60"
           />
           <motion.span
             initial={{opacity: 0, scale: 0.85}}
             animate={{opacity: 0.55, scale: 1}}
             transition={{duration: 0.8, delay: 0.35}}
-            className="absolute bottom-0 left-0 w-7 h-7 border-b border-l border-[#D4AF37]/60"
+            className="absolute bottom-0 left-0 w-7 h-7 border-b border-l border-accent/60"
           />
           <motion.span
             initial={{opacity: 0, scale: 0.85}}
             animate={{opacity: 0.55, scale: 1}}
             transition={{duration: 0.8, delay: 0.45}}
-            className="absolute bottom-0 right-0 w-7 h-7 border-b border-r border-[#D4AF37]/60"
+            className="absolute bottom-0 right-0 w-7 h-7 border-b border-r border-accent/60"
           />
         </div>
       )}
@@ -257,14 +258,14 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           transition={{duration: 0.9, ease: [0.16, 1, 0.3, 1]}}
           className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center"
         >
-          {/* Expanding Gold Aura Wave */}
+          {/* Expanding Aura Wave */}
           {!prefersReducedMotion && (
             <motion.span
               aria-hidden="true"
               initial={{scale: 0.7, opacity: 0.6}}
               animate={{scale: 1.75, opacity: 0}}
               transition={{duration: 2.2, delay: 0.75, repeat: Infinity, repeatDelay: 0.8, ease: 'easeOut'}}
-              className="absolute inset-2 rounded-full border border-[#D4AF37]/45"
+              className="absolute inset-2 rounded-full border border-accent/45"
             />
           )}
 
@@ -280,7 +281,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
               cy="60"
               r="57"
               fill="none"
-              stroke="rgba(212,175,55,0.32)"
+              stroke="rgba(var(--accent-rgb), 0.32)"
               strokeWidth="0.9"
               strokeDasharray="6 6"
             />
@@ -298,7 +299,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
               cy="60"
               r="52"
               fill="none"
-              stroke="rgba(245,230,179,0.22)"
+              stroke="rgba(var(--accent-light-rgb), 0.22)"
               strokeWidth="0.8"
               strokeDasharray="2 9"
             />
@@ -307,14 +308,14 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           {/* Drawing Khatam 8-Point Star */}
           <svg
             viewBox="0 0 100 100"
-            className="w-22 h-22 sm:w-24 sm:h-24 drop-shadow-[0_0_26px_rgba(212,175,55,0.5)]"
+            className="w-22 h-22 sm:w-24 sm:h-24 drop-shadow-[0_0_26px_rgba(var(--accent-rgb),0.5)]"
           >
             <motion.circle
               cx="50"
               cy="50"
               r="42"
               fill="none"
-              stroke="#D4AF37"
+              stroke="var(--accent)"
               strokeWidth="1.2"
               initial={prefersReducedMotion ? false : {pathLength: 0, opacity: 0.3}}
               animate={{pathLength: 1, opacity: 0.95}}
@@ -327,7 +328,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
               height="52"
               rx="2"
               fill="none"
-              stroke="#D4AF37"
+              stroke="var(--accent)"
               strokeWidth="1.4"
               initial={prefersReducedMotion ? false : {pathLength: 0}}
               animate={{pathLength: 1}}
@@ -341,7 +342,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
               rx="2"
               transform="rotate(45 50 50)"
               fill="none"
-              stroke="#F5E6B3"
+              stroke="var(--accent-light)"
               strokeWidth="1.4"
               initial={prefersReducedMotion ? false : {pathLength: 0}}
               animate={{pathLength: 1}}
@@ -351,7 +352,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
               cx="50"
               cy="50"
               r="7.5"
-              fill="#D4AF37"
+              fill="var(--accent)"
               initial={prefersReducedMotion ? false : {scale: 0, opacity: 0}}
               animate={{scale: 1, opacity: 1}}
               transition={{duration: 0.45, delay: 0.78, ease: [0.16, 1, 0.3, 1]}}
@@ -364,13 +365,13 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           initial={prefersReducedMotion ? false : {opacity: 0, y: 12, letterSpacing: '0.42em'}}
           animate={{opacity: 1, y: 0, letterSpacing: '0.26em'}}
           transition={{duration: 0.7, delay: 0.65, ease: [0.16, 1, 0.3, 1]}}
-          className="mt-7 inline-flex items-center gap-2 font-mono text-[11px] sm:text-xs uppercase text-[#D4AF37]"
+          className="mt-7 inline-flex items-center gap-2 font-mono text-[11px] sm:text-xs uppercase text-accent"
         >
-          <Sparkles className="w-3.5 h-3.5 text-[#D4AF37]" />
+          <Sparkles className="w-3.5 h-3.5 text-accent" />
           <span>ASSALAMU ALAIKUM</span>
         </motion.div>
 
-        {/* Hero Name Reveal with Luminous Gold Sweep */}
+        {/* Hero Name Reveal with Luminous Sweep */}
         <div className="relative overflow-hidden mt-3 px-2 py-1">
           <motion.h1
             initial={prefersReducedMotion ? false : {opacity: 0, y: 18, scale: 0.96}}
@@ -392,12 +393,12 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           )}
         </div>
 
-        {/* Symmetrical Gold Hairline Divider */}
+        {/* Symmetrical Hairline Divider */}
         <motion.div
           initial={prefersReducedMotion ? false : {scaleX: 0, opacity: 0}}
           animate={{scaleX: 1, opacity: 1}}
           transition={{duration: 0.65, delay: 1.15, ease: [0.16, 1, 0.3, 1]}}
-          className="mt-4 h-px w-52 sm:w-72 bg-gradient-to-r from-transparent via-[#D4AF37]/85 to-transparent"
+          className="mt-4 h-px w-52 sm:w-72 bg-gradient-to-r from-transparent via-accent/85 to-transparent"
         />
 
         {/* Subtle Craft Tagline */}
@@ -435,7 +436,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
                 ease: 'linear',
               }}
               style={{transformOrigin: 'left'}}
-              className="h-full w-full bg-gradient-to-r from-[#D4AF37] via-[#F5E6B3] to-[#D4AF37]"
+              className="h-full w-full bg-gradient-to-r from-accent via-accent-light to-accent"
             />
           </div>
         </motion.div>

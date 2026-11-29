@@ -5,7 +5,7 @@
       "destination": "/api/index"
     },
     {
-      "source": "/((?!api/|assets/|src/|robots\\.txt$|sitemap\\.xml$).*)",
+      "source": "/((?!api/|assets/|src/|robots\\.txt$|sitemap\\.(?:xml|xsl)$).*)",
       "destination": "/index.html"
     }
   ]

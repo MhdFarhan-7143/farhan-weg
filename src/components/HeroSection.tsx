@@ -1,19 +1,27 @@
 import {useRef} from 'react';
 import {ArrowDown, ArrowRight, Globe, Play} from 'lucide-react';
 import {motion, useReducedMotion} from 'motion/react';
-import {SITE_INFO, splitParticleNameLines} from '../data/siteContent';
+import {SITE_INFO, getLiveThemeRgb, splitParticleNameLines} from '../data/siteContent';
 import {useLanguage} from '../i18n/LanguageContext';
 import {ParticleTitle} from './ParticleTitle';
 import {ResilientImage} from './ResilientImage';
 
 export function HeroSection({
   heroIntroOverride,
+  heroSubtitleOverride,
+  locationOverride,
   publicNameOverride,
   profilePortraitOverride,
+  showVideos = true,
+  showLanguageSwitcher = true,
 }: {
   heroIntroOverride?: string;
+  heroSubtitleOverride?: string;
+  locationOverride?: string;
   publicNameOverride?: string;
   profilePortraitOverride?: string;
+  showVideos?: boolean;
+  showLanguageSwitcher?: boolean;
 }) {
   const prefersReducedMotion = useReducedMotion();
   const {t, language, openLanguageGate} = useLanguage();
@@ -31,7 +39,8 @@ export function HeroSection({
     const rotateX = (0.5 - py) * 8;
     frame.style.transform = `perspective(950px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) scale3d(1.01, 1.01, 1.01)`;
     if (glowRef.current) {
-      glowRef.current.style.background = `radial-gradient(circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(255,255,255,0.28), rgba(212,175,55,0.22) 44%, transparent 74%)`;
+      const {accentRgb} = getLiveThemeRgb();
+      glowRef.current.style.background = `radial-gradient(circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(255,255,255,0.28), rgba(${accentRgb},0.22) 44%, transparent 74%)`;
     }
   };
 
@@ -40,8 +49,9 @@ export function HeroSection({
       frameRef.current.style.transform = 'perspective(950px) rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
     }
     if (glowRef.current) {
+      const {accentRgb} = getLiveThemeRgb();
       glowRef.current.style.background =
-        'radial-gradient(circle at 55% 45%, rgba(255,255,255,0.22), rgba(212,175,55,0.14) 45%, transparent 75%)';
+        `radial-gradient(circle at 55% 45%, rgba(255,255,255,0.22), rgba(${accentRgb},0.14) 45%, transparent 75%)`;
     }
   };
 
@@ -75,17 +85,17 @@ export function HeroSection({
                 maxWidth={500}
               />
 
-              <h1 className="mt-4 font-display text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-[#F5F2EA] [text-wrap:balance]">
+              <h1 className="mt-4 font-display text-2xl sm:text-3xl font-bold tracking-tight leading-snug text-[var(--text-page)] [text-wrap:balance]">
                 {t.hero.greetingPrefix}{' '}
                 <span className="gold-gradient-text">{publicNameOverride || t.hero.name}</span>
               </h1>
 
               <div className="mt-2 font-display text-base sm:text-lg font-semibold text-zinc-200">
-                {t.hero.subtitle}
+                {heroSubtitleOverride || t.hero.subtitle}
               </div>
 
               <p className="mt-1 font-mono text-xs text-zinc-400">
-                {t.hero.location}
+                {locationOverride || t.hero.location}
               </p>
 
               <p className="mt-5 text-sm sm:text-base leading-relaxed text-zinc-400 max-w-xl">
@@ -97,43 +107,47 @@ export function HeroSection({
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
               <a
                 href="#about"
-                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
+                className="inline-flex items-center gap-2 px-6 py-3 text-sm font-semibold rounded-full gold-button transition-transform duration-150 hover:-translate-y-0.5 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 <span>{t.hero.exploreCta}</span>
                 <ArrowRight className="w-4 h-4" />
               </a>
 
-              <a
-                href="#videos"
-                className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[#F5F2EA] bg-white/[0.04] border border-white/15 hover:border-[#D4AF37] hover:text-[#D4AF37] rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#D4AF37]"
-              >
-                <Play className="w-3.5 h-3.5 fill-current" />
-                <span>{t.hero.watchCta}</span>
-              </a>
+              {showVideos && (
+                <a
+                  href="#videos"
+                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[var(--text-page)] bg-white/[0.04] border border-white/15 hover:border-accent hover:text-accent rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                  <span>{t.hero.watchCta}</span>
+                </a>
+              )}
             </div>
 
             {/* Bottom Row: Scroll Indicator + Switch Language Control */}
             <div className="mt-10 flex flex-wrap items-center justify-between gap-4">
               <a
                 href="#about"
-                className="hidden sm:inline-flex group items-center gap-2.5 text-xs text-zinc-400 hover:text-[#D4AF37] transition-colors"
+                className="hidden sm:inline-flex group items-center gap-2.5 text-xs text-zinc-400 hover:text-accent transition-colors"
               >
-                <span className="w-7 h-7 rounded-full border border-white/15 group-hover:border-[#D4AF37] flex items-center justify-center transition-colors">
+                <span className="w-7 h-7 rounded-full border border-white/15 group-hover:border-accent flex items-center justify-center transition-colors">
                   <ArrowDown className="w-3.5 h-3.5" />
                 </span>
                 <span>{t.hero.scrollDown}</span>
               </a>
 
-              <button
-                type="button"
-                onClick={openLanguageGate}
-                className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-[#D4AF37] bg-white/[0.03] border border-white/12 hover:border-[#D4AF37]/50 rounded-full transition-colors cursor-pointer whitespace-nowrap"
-              >
-                <Globe className="w-3.5 h-3.5 text-[#D4AF37]" />
-                <span>
-                  {t.hero.changeLanguage}: {language.nativeName}
-                </span>
-              </button>
+              {showLanguageSwitcher && (
+                <button
+                  type="button"
+                  onClick={openLanguageGate}
+                  className="inline-flex items-center gap-2 px-3.5 py-1.5 text-xs font-medium text-zinc-300 hover:text-accent bg-white/[0.03] border border-white/12 hover:border-accent/50 rounded-full transition-colors cursor-pointer whitespace-nowrap"
+                >
+                  <Globe className="w-3.5 h-3.5 text-accent" />
+                  <span>
+                    {t.hero.changeLanguage}: {language.nativeName}
+                  </span>
+                </button>
+              )}
             </div>
           </motion.div>
 
@@ -157,7 +171,7 @@ export function HeroSection({
                 className="pointer-events-none absolute -inset-4 rounded-3xl opacity-60 blur-2xl transition-[background] duration-150"
                 style={{
                   background:
-                    'radial-gradient(circle at 55% 45%, rgba(255,255,255,0.22), rgba(212,175,55,0.14) 45%, transparent 75%)',
+                    'radial-gradient(circle at 55% 45%, rgba(255,255,255,0.22), rgba(var(--accent-rgb),0.14) 45%, transparent 75%)',
                 }}
               />
 
@@ -173,10 +187,10 @@ export function HeroSection({
                   aria-hidden="true"
                   className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#050505]/55 via-transparent to-transparent"
                 />
-                <span aria-hidden="true" className="pointer-events-none absolute top-3 left-3 w-4 h-4 border-t border-l border-[#D4AF37]/45 rounded-tl-sm" />
-                <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 w-4 h-4 border-t border-r border-[#D4AF37]/45 rounded-tr-sm" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 w-4 h-4 border-b border-l border-[#D4AF37]/45 rounded-bl-sm" />
-                <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 w-4 h-4 border-b border-r border-[#D4AF37]/45 rounded-br-sm" />
+                <span aria-hidden="true" className="pointer-events-none absolute top-3 left-3 w-4 h-4 border-t border-l border-accent/45 rounded-tl-sm" />
+                <span aria-hidden="true" className="pointer-events-none absolute top-3 right-3 w-4 h-4 border-t border-r border-accent/45 rounded-tr-sm" />
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-3 left-3 w-4 h-4 border-b border-l border-accent/45 rounded-bl-sm" />
+                <span aria-hidden="true" className="pointer-events-none absolute bottom-3 right-3 w-4 h-4 border-b border-r border-accent/45 rounded-br-sm" />
               </div>
             </div>
           </motion.div>

@@ -1,4 +1,5 @@
 import {useEffect, useRef} from 'react';
+import {getLiveThemeRgb} from '../data/siteContent';
 import {useLanguage} from '../i18n/LanguageContext';
 
 interface FieldParticle {
@@ -75,13 +76,14 @@ export function ParticleBandSection() {
     };
 
     const draw = (time: number) => {
+      const {accentRgb} = getLiveThemeRgb();
       ctx.clearRect(0, 0, width, height);
 
-      // Pointer golden mist aura inside stardust river
+      // Pointer mist aura inside stardust river
       if (hovering && !reducedMotion) {
         const aura = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 96);
-        aura.addColorStop(0, 'rgba(212, 175, 55, 0.14)');
-        aura.addColorStop(0.6, 'rgba(212, 175, 55, 0.04)');
+        aura.addColorStop(0, `rgba(${accentRgb}, 0.14)`);
+        aura.addColorStop(0.6, `rgba(${accentRgb}, 0.04)`);
         aura.addColorStop(1, 'rgba(0, 0, 0, 0)');
         ctx.fillStyle = aura;
         ctx.beginPath();
@@ -142,12 +144,12 @@ export function ParticleBandSection() {
         }
 
         ctx.fillStyle = p.isGold
-          ? `rgba(212, 175, 55, ${p.alpha})`
+          ? `rgba(${accentRgb}, ${p.alpha})`
           : `rgba(245, 242, 234, ${p.alpha})`;
         ctx.fillRect(p.x, p.y, p.size, p.size);
       }
 
-      // Connect nearby stardust particles around the pointer with delicate gold filaments
+      // Connect nearby stardust particles around the pointer with delicate filaments
       if (hovering && !reducedMotion && nearPointer.length > 1) {
         ctx.lineWidth = 0.65;
         for (let a = 0; a < nearPointer.length; a++) {
@@ -157,7 +159,7 @@ export function ParticleBandSection() {
               nearPointer[a].y - nearPointer[b].y,
             );
             if (d < 46) {
-              ctx.strokeStyle = `rgba(212, 175, 55, ${(1 - d / 46) * 0.28})`;
+              ctx.strokeStyle = `rgba(${accentRgb}, ${(1 - d / 46) * 0.28})`;
               ctx.beginPath();
               ctx.moveTo(nearPointer[a].x, nearPointer[a].y);
               ctx.lineTo(nearPointer[b].x, nearPointer[b].y);
@@ -171,7 +173,7 @@ export function ParticleBandSection() {
         const rp = ripples[r];
         ctx.beginPath();
         ctx.arc(rp.x, rp.y, rp.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(212, 175, 55, ${rp.strength * 0.35})`;
+        ctx.strokeStyle = `rgba(${accentRgb}, ${rp.strength * 0.35})`;
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -252,7 +254,7 @@ export function ParticleBandSection() {
                 key={idx}
                 className="px-3 sm:px-5 flex flex-col items-center justify-center gap-1.5"
               >
-                <span className="font-mono text-[10px] tracking-[0.22em] text-[#D4AF37]/80 tabular-nums">
+                <span className="font-mono text-[10px] tracking-[0.22em] text-accent/80 tabular-nums">
                   0{idx + 1}
                 </span>
                 <span
@@ -282,7 +284,7 @@ export function ParticleBandSection() {
                 className="font-display text-sm sm:text-base font-bold tracking-[0.18em] text-zinc-200 mx-6 flex items-center gap-6"
               >
                 <span>{item}</span>
-                <span className="text-[#D4AF37] text-xs" aria-hidden="true">
+                <span className="text-accent text-xs" aria-hidden="true">
                   ✦
                 </span>
               </span>
@@ -295,7 +297,7 @@ export function ParticleBandSection() {
                 className="font-display text-sm sm:text-base font-bold tracking-[0.18em] text-zinc-200 mx-6 flex items-center gap-6"
               >
                 <span>{item}</span>
-                <span className="text-[#D4AF37] text-xs">✦</span>
+                <span className="text-accent text-xs">✦</span>
               </span>
             ))}
           </div>
