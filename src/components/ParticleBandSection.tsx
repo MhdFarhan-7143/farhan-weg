@@ -1,5 +1,5 @@
 import {useEffect, useRef} from 'react';
-import {getLiveThemeRgb} from '../data/siteContent';
+import {getLiveThemeId, getLiveThemeRgb} from '../data/siteContent';
 import {useLanguage} from '../i18n/LanguageContext';
 
 interface FieldParticle {
@@ -11,7 +11,7 @@ interface FieldParticle {
   vy: number;
   size: number;
   alpha: number;
-  isGold: boolean;
+  isAccent: boolean;
   phase: number;
 }
 
@@ -69,17 +69,59 @@ export function ParticleBandSection() {
           vy: 0,
           size: Math.random() < 0.2 ? 2.1 : 1.35,
           alpha: 0.25 + Math.random() * 0.6,
-          isGold: i % 6 === 0,
+          isAccent: i % 5 === 0,
           phase: Math.random() * Math.PI * 2,
         };
       });
     };
 
     const draw = (time: number) => {
-      const {accentRgb} = getLiveThemeRgb();
+      const themeId = getLiveThemeId();
+      const {accentRgb, accentLightRgb} = getLiveThemeRgb();
       ctx.clearRect(0, 0, width, height);
 
-      // Pointer mist aura inside stardust river
+      // Theme-specific interactive background ribbon inside the band
+      if (!reducedMotion && themeId === 'emerald-obsidian') {
+        for (let wave = 0; wave < 2; wave++) {
+          ctx.beginPath();
+          for (let x = 0; x <= width; x += 18) {
+            const y =
+              height * (0.42 + wave * 0.14) +
+              Math.sin(x * 0.01 + time * 0.0018 + wave * 1.4) * 18;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = `rgba(${accentRgb}, ${wave === 0 ? 0.16 : 0.09})`;
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+        }
+      } else if (!reducedMotion && themeId === 'silver-black') {
+        // Horizontal platinum scan beam & vertical tick bars
+        const scanX = ((time * 0.14) % (width + 180)) - 90;
+        const beam = ctx.createLinearGradient(scanX - 90, 0, scanX + 90, 0);
+        beam.addColorStop(0, `rgba(${accentRgb}, 0)`);
+        beam.addColorStop(0.5, `rgba(${accentLightRgb}, 0.08)`);
+        beam.addColorStop(1, `rgba(${accentRgb}, 0)`);
+        ctx.fillStyle = beam;
+        ctx.fillRect(scanX - 90, 0, 180, height);
+      } else if (!reducedMotion && themeId === 'bronze-obsidian') {
+        // Warm sweeping bronze astrolabe arc
+        ctx.beginPath();
+        ctx.ellipse(
+          width * 0.5,
+          height * 0.5,
+          width * 0.44,
+          height * 0.38,
+          0,
+          time * 0.0005,
+          time * 0.0005 + Math.PI * 1.35,
+        );
+        ctx.strokeStyle = `rgba(${accentRgb}, 0.13)`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
+
+      // Pointer mist aura inside band
       if (hovering && !reducedMotion) {
         const aura = ctx.createRadialGradient(pointerX, pointerY, 0, pointerX, pointerY, 96);
         aura.addColorStop(0, `rgba(${accentRgb}, 0.14)`);
@@ -103,7 +145,18 @@ export function ParticleBandSection() {
 
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        const driftY = reducedMotion ? 0 : Math.sin(time * 0.0012 + p.phase) * 4;
+        const driftX =
+          reducedMotion || themeId !== 'bronze-obsidian'
+            ? 0
+            : Math.cos(time * 0.001 + p.phase) * 5;
+        const driftY = reducedMotion
+          ? 0
+          : themeId === 'emerald-obsidian'
+            ? Math.sin(time * 0.002 + p.phase + p.ox * 0.01) * 7
+            : themeId === 'silver-black'
+              ? Math.sin(time * 0.0016 + p.phase) * 2.5
+              : Math.sin(time * 0.0012 + p.phase) * 4;
+        const targetX = p.ox + driftX;
         const targetY = p.oy + driftY;
 
         if (!reducedMotion) {
@@ -135,7 +188,7 @@ export function ParticleBandSection() {
             }
           }
 
-          p.vx += (p.ox - p.x) * 0.06;
+          p.vx += (targetX - p.x) * 0.06;
           p.vy += (targetY - p.y) * 0.06;
           p.vx *= 0.86;
           p.vy *= 0.86;
@@ -143,13 +196,18 @@ export function ParticleBandSection() {
           p.y += p.vy;
         }
 
-        ctx.fillStyle = p.isGold
+        ctx.fillStyle = p.isAccent
           ? `rgba(${accentRgb}, ${p.alpha})`
           : `rgba(245, 242, 234, ${p.alpha})`;
-        ctx.fillRect(p.x, p.y, p.size, p.size);
+        if (themeId === 'silver-black') {
+          ctx.fillRect(p.x, p.y, p.size * 1.15, p.size * 1.15);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size * 0.68, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      // Connect nearby stardust particles around the pointer with delicate filaments
       if (hovering && !reducedMotion && nearPointer.length > 1) {
         ctx.lineWidth = 0.65;
         for (let a = 0; a < nearPointer.length; a++) {
@@ -161,8 +219,14 @@ export function ParticleBandSection() {
             if (d < 46) {
               ctx.strokeStyle = `rgba(${accentRgb}, ${(1 - d / 46) * 0.28})`;
               ctx.beginPath();
-              ctx.moveTo(nearPointer[a].x, nearPointer[a].y);
-              ctx.lineTo(nearPointer[b].x, nearPointer[b].y);
+              if (themeId === 'silver-black') {
+                ctx.moveTo(nearPointer[a].x, nearPointer[a].y);
+                ctx.lineTo(nearPointer[b].x, nearPointer[a].y);
+                ctx.lineTo(nearPointer[b].x, nearPointer[b].y);
+              } else {
+                ctx.moveTo(nearPointer[a].x, nearPointer[a].y);
+                ctx.lineTo(nearPointer[b].x, nearPointer[b].y);
+              }
               ctx.stroke();
             }
           }
@@ -259,7 +323,7 @@ export function ParticleBandSection() {
                 </span>
                 <span
                   className={`font-display text-lg sm:text-xl md:text-2xl xl:text-[26px] font-extrabold uppercase tracking-[0.06em] leading-[1.08] [text-wrap:balance] ${
-                    idx === 3 ? 'gold-gradient-text' : 'text-[#F5F2EA]/95'
+                    idx === 3 ? 'gold-gradient-text' : 'text-[var(--text-page)]/95'
                   }`}
                 >
                   {label}

@@ -1,6 +1,6 @@
 import {useEffect, useRef} from 'react';
 import {useReducedMotion} from 'motion/react';
-import {getLiveThemeRgb} from '../data/siteContent';
+import {getLiveThemeId, getLiveThemeRgb} from '../data/siteContent';
 
 interface TrailSpark {
   x: number;
@@ -10,7 +10,7 @@ interface TrailSpark {
   life: number;
   maxLife: number;
   size: number;
-  gold: boolean;
+  accent: boolean;
 }
 
 interface ClickPulse {
@@ -128,7 +128,6 @@ export function MouseExperience() {
               ? 10
               : 16;
 
-      // Update specular spotlight coordinates on .luxury-surface card under cursor
       const targetEl = e.target instanceof Element ? e.target : null;
       const surface = targetEl?.closest('.luxury-surface') as HTMLElement | null;
       if (surface) {
@@ -143,7 +142,6 @@ export function MouseExperience() {
         clearActiveSurface();
       }
 
-      // Subtle magnetic pull on primary gold CTA buttons
       const magEl = targetEl?.closest('.gold-button') as HTMLElement | null;
       if (magEl && !(magEl as HTMLButtonElement).disabled) {
         if (activeMagnetic && activeMagnetic !== magEl) {
@@ -159,7 +157,7 @@ export function MouseExperience() {
         clearMagnetic();
       }
 
-      // Spawn gold stardust trail along velocity path
+      const themeId = getLiveThemeId();
       const distMoved = Math.hypot(rawX - lastSpawnX, rawY - lastSpawnY);
       if (distMoved > 6 && cursorMode !== 'text') {
         ribbon.push({x: rawX, y: rawY, alpha: 0.42});
@@ -174,11 +172,14 @@ export function MouseExperience() {
             x: rawX + (Math.random() - 0.5) * 6,
             y: rawY + (Math.random() - 0.5) * 6,
             vx: Math.cos(spreadAngle) * speed,
-            vy: Math.sin(spreadAngle) * speed - 0.15,
+            vy:
+              themeId === 'emerald-obsidian'
+                ? -0.45 - Math.random() * 0.55
+                : Math.sin(spreadAngle) * speed - 0.15,
             life: 0,
             maxLife: 24 + Math.random() * 18,
             size: Math.random() < 0.35 ? 2.1 : 1.35,
-            gold: Math.random() < 0.72,
+            accent: Math.random() < 0.72,
           });
         }
         lastSpawnX = rawX;
@@ -197,9 +198,10 @@ export function MouseExperience() {
         y: rawY,
         radius: 6,
         maxRadius: cursorMode === 'interactive' ? 48 : 38,
-        alpha: 0.7,
+        alpha: 0.72,
       });
 
+      const themeId = getLiveThemeId();
       for (let i = 0; i < 12; i++) {
         if (sparks.length > 105) sparks.shift();
         const a = (Math.PI * 2 * i) / 12 + (Math.random() - 0.5) * 0.25;
@@ -208,11 +210,11 @@ export function MouseExperience() {
           x: rawX,
           y: rawY,
           vx: Math.cos(a) * spd,
-          vy: Math.sin(a) * spd,
+          vy: themeId === 'emerald-obsidian' ? -Math.abs(Math.sin(a) * spd) - 0.5 : Math.sin(a) * spd,
           life: 0,
           maxLife: 26 + Math.random() * 14,
           size: Math.random() < 0.5 ? 2.2 : 1.5,
-          gold: i % 3 !== 0,
+          accent: i % 3 !== 0,
         });
       }
     };
@@ -234,11 +236,11 @@ export function MouseExperience() {
     document.addEventListener('mouseleave', onPointerLeave);
 
     let rafId = 0;
-    const render = () => {
-      const {accentRgb} = getLiveThemeRgb();
+    const render = (now: number) => {
+      const themeId = getLiveThemeId();
+      const {accentRgb, accentLightRgb} = getLiveThemeRgb();
       ctx.clearRect(0, 0, width, height);
 
-      // Spring interpolation for silky orbital reticle
       ringX += (rawX - ringX) * 0.22;
       ringY += (rawY - ringY) * 0.22;
       const desiredR = isPressed ? targetRadius * 0.78 : targetRadius;
@@ -261,13 +263,16 @@ export function MouseExperience() {
           ctx.beginPath();
           ctx.moveTo(prev.x, prev.y);
           ctx.lineTo(curr.x, curr.y);
-          ctx.strokeStyle = `rgba(${accentRgb}, ${curr.alpha * progress * 0.55})`;
-          ctx.lineWidth = 1.25 * progress;
+          ctx.strokeStyle =
+            themeId === 'silver-black'
+              ? `rgba(${accentLightRgb}, ${curr.alpha * progress * 0.6})`
+              : `rgba(${accentRgb}, ${curr.alpha * progress * 0.55})`;
+          ctx.lineWidth = themeId === 'silver-black' ? 1.0 : 1.3 * progress;
           ctx.stroke();
         }
       }
 
-      // 2. Stardust motes & click burst sparks
+      // 2. Sparks per theme
       for (let i = sparks.length - 1; i >= 0; i--) {
         const s = sparks[i];
         s.x += s.vx;
@@ -282,15 +287,24 @@ export function MouseExperience() {
           continue;
         }
         const alpha = (1 - progress) * 0.85;
-        ctx.fillStyle = s.gold
+        ctx.fillStyle = s.accent
           ? `rgba(${accentRgb}, ${alpha})`
           : `rgba(245, 242, 234, ${alpha * 0.85})`;
-        ctx.beginPath();
-        ctx.arc(s.x, s.y, s.size * (1 - progress * 0.4), 0, Math.PI * 2);
-        ctx.fill();
+        if (themeId === 'silver-black') {
+          const sz = s.size * (1 - progress * 0.35) * 1.4;
+          ctx.save();
+          ctx.translate(s.x, s.y);
+          ctx.rotate(Math.PI / 4);
+          ctx.fillRect(-sz / 2, -sz / 2, sz, sz);
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, s.size * (1 - progress * 0.4), 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
 
-      // 3. Expanding click shockwave ripples
+      // 3. Expanding click pulses per theme
       for (let i = pulses.length - 1; i >= 0; i--) {
         const p = pulses[i];
         p.radius += (p.maxRadius - p.radius) * 0.16 + 1.1;
@@ -299,20 +313,45 @@ export function MouseExperience() {
           pulses.splice(i, 1);
           continue;
         }
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(${accentRgb}, ${p.alpha})`;
-        ctx.lineWidth = 1.2;
-        ctx.stroke();
+
+        if (themeId === 'silver-black') {
+          // Diamond sonar click pulse
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeStyle = `rgba(${accentLightRgb}, ${p.alpha})`;
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(-p.radius * 0.7, -p.radius * 0.7, p.radius * 1.4, p.radius * 1.4);
+          ctx.restore();
+        } else if (themeId === 'bronze-obsidian') {
+          // Sunburst 8-tick pulse
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.strokeStyle = `rgba(${accentRgb}, ${p.alpha})`;
+          ctx.lineWidth = 1.15;
+          for (let ray = 0; ray < 8; ray++) {
+            const rAng = (Math.PI * 2 * ray) / 8;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(rAng) * (p.radius * 0.55), Math.sin(rAng) * (p.radius * 0.55));
+            ctx.lineTo(Math.cos(rAng) * p.radius, Math.sin(rAng) * p.radius);
+            ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${accentRgb}, ${p.alpha})`;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
       }
 
-      // 4. Precision Orbital Reticle around pointer
+      // 4. Signature Precision Reticle around pointer per theme
       if (currentOpacity > 0.02 && ringX > -200) {
         ctx.save();
         ctx.translate(ringX, ringY);
         ctx.globalAlpha = currentOpacity;
 
-        // Subtle warm glow aura behind ring when hovering interactive controls
         if (cursorMode === 'interactive' || cursorMode === 'media') {
           const glow = ctx.createRadialGradient(0, 0, 2, 0, 0, currentRadius * 1.4);
           glow.addColorStop(0, `rgba(${accentRgb}, 0.16)`);
@@ -323,34 +362,83 @@ export function MouseExperience() {
           ctx.fill();
         }
 
-        // Base delicate hairline ring
-        ctx.beginPath();
-        ctx.arc(0, 0, currentRadius, 0, Math.PI * 2);
-        ctx.strokeStyle =
-          cursorMode === 'interactive' || cursorMode === 'media'
-            ? `rgba(${accentRgb}, 0.68)`
-            : 'rgba(245, 242, 234, 0.24)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
+        if (themeId === 'silver-black') {
+          // Sleek rotating platinum diamond reticle + corner ticks
+          ctx.rotate(angle * 0.85);
+          const half = currentRadius * 0.92;
+          ctx.strokeStyle = `rgba(${accentLightRgb}, 0.85)`;
+          ctx.lineWidth = 1.15;
+          ctx.strokeRect(-half, -half, half * 2, half * 2);
 
-        // Rotating segmented orbital arcs
-        ctx.rotate(angle);
-        ctx.strokeStyle = `rgba(${accentRgb}, 0.92)`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.arc(0, 0, currentRadius + 3.5, -0.45, 0.45);
-        ctx.stroke();
+          ctx.rotate(Math.PI / 4);
+          ctx.strokeStyle = `rgba(${accentRgb}, 0.45)`;
+          ctx.lineWidth = 0.85;
+          ctx.strokeRect(-half * 0.76, -half * 0.76, half * 1.52, half * 1.52);
+        } else if (themeId === 'emerald-obsidian') {
+          // Breathing harmonic rings + 3 orbiting firefly moons
+          const pulseScale = 1 + Math.sin(now * 0.006) * 0.08;
+          ctx.beginPath();
+          ctx.arc(0, 0, currentRadius * pulseScale, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${accentRgb}, 0.62)`;
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
 
-        ctx.beginPath();
-        ctx.arc(0, 0, currentRadius + 3.5, Math.PI - 0.45, Math.PI + 0.45);
-        ctx.stroke();
+          ctx.rotate(angle);
+          ctx.fillStyle = `rgb(${accentLightRgb})`;
+          for (let sat = 0; sat < 3; sat++) {
+            const sa = (Math.PI * 2 * sat) / 3;
+            ctx.beginPath();
+            ctx.arc(Math.cos(sa) * (currentRadius + 4), Math.sin(sa) * (currentRadius + 4), 1.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (themeId === 'bronze-obsidian') {
+          // Astrolabe compass ticks reticle
+          ctx.beginPath();
+          ctx.arc(0, 0, currentRadius, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${accentRgb}, 0.55)`;
+          ctx.lineWidth = 1;
+          ctx.stroke();
 
-        // Twin orbiting micro diamond dots
-        ctx.fillStyle = `rgb(${accentRgb})`;
-        ctx.beginPath();
-        ctx.arc(currentRadius + 3.5, 0, 1.4, 0, Math.PI * 2);
-        ctx.arc(-(currentRadius + 3.5), 0, 1.4, 0, Math.PI * 2);
-        ctx.fill();
+          ctx.rotate(-angle * 0.9);
+          ctx.strokeStyle = `rgba(${accentLightRgb}, 0.9)`;
+          ctx.lineWidth = 1.3;
+          for (let t = 0; t < 8; t++) {
+            const ta = (Math.PI * 2 * t) / 8;
+            const inner = t % 2 === 0 ? currentRadius - 2 : currentRadius + 1;
+            const outer = currentRadius + 5;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(ta) * inner, Math.sin(ta) * inner);
+            ctx.lineTo(Math.cos(ta) * outer, Math.sin(ta) * outer);
+            ctx.stroke();
+          }
+        } else {
+          // Gold & Obsidian: Segmented orbital arcs + twin dots
+          ctx.beginPath();
+          ctx.arc(0, 0, currentRadius, 0, Math.PI * 2);
+          ctx.strokeStyle =
+            cursorMode === 'interactive' || cursorMode === 'media'
+              ? `rgba(${accentRgb}, 0.68)`
+              : 'rgba(245, 242, 234, 0.24)';
+          ctx.lineWidth = 1;
+          ctx.stroke();
+
+          ctx.rotate(angle);
+          ctx.strokeStyle = `rgba(${accentRgb}, 0.92)`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, currentRadius + 3.5, -0.45, 0.45);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.arc(0, 0, currentRadius + 3.5, Math.PI - 0.45, Math.PI + 0.45);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgb(${accentRgb})`;
+          ctx.beginPath();
+          ctx.arc(currentRadius + 3.5, 0, 1.4, 0, Math.PI * 2);
+          ctx.arc(-(currentRadius + 3.5), 0, 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         ctx.restore();
       }

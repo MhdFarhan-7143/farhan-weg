@@ -36,9 +36,22 @@ export function SiteLockedScreen({
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({passcode}),
       });
-      const data = (await res.json().catch(() => ({}))) as {ok?: boolean; error?: string};
+      const rawText = await res.text().catch(() => '');
+      let data: {ok?: boolean; error?: string} = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as {ok?: boolean; error?: string};
+        } catch {
+          data = {};
+        }
+      }
       if (!res.ok || !data.ok) {
-        setError(data.error || 'Incorrect access passcode.');
+        setError(
+          data.error ||
+            (res.ok
+              ? 'Unable to verify access passcode.'
+              : `Incorrect passcode or server error (HTTP ${res.status}).`),
+        );
         return;
       }
       setPasscode('');

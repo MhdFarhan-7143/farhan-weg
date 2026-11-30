@@ -38,7 +38,7 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDefinition> = {
   'gold-obsidian': {
     id: 'gold-obsidian',
     name: 'Gold & Obsidian',
-    subtitle: 'Signature pitch black with metallic 24K gold',
+    subtitle: '24K gold · Royal swirling constellation & sacred Khatam motion',
     accent: '#D4AF37',
     accentLight: '#F5E6B3',
     accentDark: '#AA8220',
@@ -50,7 +50,7 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDefinition> = {
   'silver-black': {
     id: 'silver-black',
     name: 'Silver & Black',
-    subtitle: 'Monochrome jet black with brushed platinum silver',
+    subtitle: 'Platinum silver · Precision light-rain, laser scan & diamond sonar motion',
     accent: '#CBD5E1',
     accentLight: '#F8FAFC',
     accentDark: '#64748B',
@@ -62,7 +62,7 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDefinition> = {
   'emerald-obsidian': {
     id: 'emerald-obsidian',
     name: 'Emerald & Black',
-    subtitle: 'Deep obsidian with luminous emerald green',
+    subtitle: 'Emerald green · Flowing aurora waves & rising glowing embers',
     accent: '#34D399',
     accentLight: '#A7F3D0',
     accentDark: '#059669',
@@ -74,7 +74,7 @@ export const SITE_THEMES: Record<SiteThemeId, SiteThemeDefinition> = {
   'bronze-obsidian': {
     id: 'bronze-obsidian',
     name: 'Bronze & Black',
-    subtitle: 'Warm obsidian with antique copper bronze',
+    subtitle: 'Copper bronze · Elliptical astrolabe orbits & sunburst ray motion',
     accent: '#D99B52',
     accentLight: '#F5D6AA',
     accentDark: '#9A6324',
@@ -90,6 +90,11 @@ export function normalizeThemeId(raw: unknown): SiteThemeId {
     return raw as SiteThemeId;
   }
   return 'gold-obsidian';
+}
+
+export function getLiveThemeId(): SiteThemeId {
+  if (typeof document === 'undefined') return 'gold-obsidian';
+  return normalizeThemeId(document.documentElement.dataset.siteTheme);
 }
 
 export function getLiveThemeRgb(): {accentRgb: string; accentLightRgb: string} {

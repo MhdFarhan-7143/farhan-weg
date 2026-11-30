@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 import {ArrowRight, Sparkles} from 'lucide-react';
 import {motion, useReducedMotion} from 'motion/react';
-import {SITE_INFO, getLiveThemeRgb} from '../data/siteContent';
+import {SITE_INFO, getLiveThemeId, getLiveThemeRgb, type SiteThemeId} from '../data/siteContent';
 
 interface StartupIntroProps {
   publicName?: string;
@@ -17,7 +17,10 @@ interface IntroStar {
   size: number;
   alpha: number;
   twinklePhase: number;
-  gold: boolean;
+  accent: boolean;
+  floatX: number;
+  floatY: number;
+  floatSpeed: number;
 }
 
 const AUTO_EXIT_MS = 5200;
@@ -25,10 +28,18 @@ const AUTO_EXIT_MS = 5200;
 export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
   const prefersReducedMotion = Boolean(useReducedMotion());
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [themeId, setThemeId] = useState<SiteThemeId>(() => getLiveThemeId());
   const [exiting, setExiting] = useState(false);
   const exitingRef = useRef(false);
   const completedRef = useRef(false);
   const pointerOffsetRef = useRef({x: 0, y: 0});
+
+  useEffect(() => {
+    const syncTheme = () => setThemeId(getLiveThemeId());
+    syncTheme();
+    window.addEventListener('site-theme-change', syncTheme);
+    return () => window.removeEventListener('site-theme-change', syncTheme);
+  }, []);
 
   const finishIntro = useCallback(() => {
     if (completedRef.current) return;
@@ -90,7 +101,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
     };
 
     const maxExtent = Math.hypot(width, height) * 0.58;
-    const stars: IntroStar[] = Array.from({length: 150}, () => {
+    const stars: IntroStar[] = Array.from({length: 145}, () => {
       const startDist = 200 + Math.random() * maxExtent;
       return {
         angle: Math.random() * Math.PI * 2,
@@ -101,7 +112,10 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
         size: Math.random() < 0.28 ? 2.25 : 1.35,
         alpha: 0.35 + Math.random() * 0.65,
         twinklePhase: Math.random() * Math.PI * 2,
-        gold: Math.random() < 0.68,
+        accent: Math.random() < 0.68,
+        floatX: Math.random() * width,
+        floatY: Math.random() * height,
+        floatSpeed: 0.9 + Math.random() * 2.2,
       };
     });
 
@@ -109,7 +123,8 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
     let rafId = 0;
 
     const render = (now: number) => {
-      const {accentRgb} = getLiveThemeRgb();
+      const activeTheme = getLiveThemeId();
+      const {accentRgb, accentLightRgb} = getLiveThemeRgb();
       const elapsed = now - startTime;
       const convergeProgress = Math.min(1, elapsed / 1700);
       const easedConverge = 1 - Math.pow(1 - convergeProgress, 3);
@@ -119,73 +134,178 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
       const cx = width / 2 + pointerOffsetRef.current.x;
       const cy = height / 2 + pointerOffsetRef.current.y;
 
-      // Ambient breathing nebula behind medallion
       const breathe = Math.sin(elapsed * 0.0022) * 18;
       const glowRadius = exitingRef.current ? 460 : 140 + easedConverge * 210 + breathe;
       const glow = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowRadius);
-      glow.addColorStop(0, `rgba(${accentRgb}, 0.18)`);
+      glow.addColorStop(0, `rgba(${accentRgb}, 0.19)`);
       glow.addColorStop(0.45, `rgba(${accentRgb}, 0.06)`);
       glow.addColorStop(1, 'rgba(5, 5, 5, 0)');
       ctx.fillStyle = glow;
       ctx.fillRect(0, 0, width, height);
 
-      const coords: Array<{x: number; y: number; gold: boolean}> = [];
+      if (activeTheme === 'silver-black') {
+        // Horizontal platinum laser scanline + vertical falling mercury streaks
+        const scanY = (elapsed * 0.22) % height;
+        const beam = ctx.createLinearGradient(0, scanY - 36, 0, scanY + 36);
+        beam.addColorStop(0, `rgba(${accentRgb}, 0)`);
+        beam.addColorStop(0.5, `rgba(${accentLightRgb}, 0.14)`);
+        beam.addColorStop(1, `rgba(${accentRgb}, 0)`);
+        ctx.fillStyle = beam;
+        ctx.fillRect(0, scanY - 36, width, 72);
 
-      for (let i = 0; i < stars.length; i++) {
-        const s = stars[i];
-        s.angle += s.angularSpeed * (exitingRef.current ? 2.8 : 1);
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.floatY += exitingRef.current ? s.floatSpeed * 4 : s.floatSpeed;
+          if (s.floatY > height + 40) {
+            s.floatY = -20;
+            s.floatX = Math.random() * width;
+          }
+          const x = s.floatX + pointerOffsetRef.current.x * 0.4;
+          const y = s.floatY;
+          const tailLen = exitingRef.current ? 44 : 18 + s.size * 5;
 
-        if (exitingRef.current) {
-          s.dist += 11 + i * 0.09;
-        } else {
-          const desired = s.startDist + (s.targetDist - s.startDist) * easedConverge;
-          s.dist += (desired - s.dist) * 0.11;
+          const grad = ctx.createLinearGradient(x, y - tailLen, x, y);
+          grad.addColorStop(0, `rgba(${accentRgb}, 0)`);
+          grad.addColorStop(1, s.accent ? `rgba(${accentLightRgb}, ${s.alpha})` : `rgba(255,255,255,${s.alpha * 0.65})`);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = s.size * 0.7;
+          ctx.beginPath();
+          ctx.moveTo(x, y - tailLen);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          ctx.fillStyle = `rgba(${accentLightRgb}, ${s.alpha})`;
+          ctx.fillRect(x - 1, y - 1, 2.2, 2.2);
+        }
+      } else if (activeTheme === 'emerald-obsidian') {
+        // Emerald Aurora Ribbons + Ascending Noor Fireflies
+        for (let w = 0; w < 3; w++) {
+          ctx.beginPath();
+          const baseY = cy + (w - 1) * 95;
+          for (let x = 0; x <= width; x += 22) {
+            const y =
+              baseY +
+              Math.sin(x * 0.006 + elapsed * 0.0018 + w * 1.3) * 38 +
+              Math.cos(x * 0.003 - elapsed * 0.0011) * 20;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.strokeStyle = `rgba(${accentRgb}, ${0.15 - w * 0.03})`;
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
         }
 
-        const x = cx + Math.cos(s.angle) * s.dist;
-        const y = cy + Math.sin(s.angle) * s.dist;
-        coords.push({x, y, gold: s.gold});
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.floatY -= exitingRef.current ? s.floatSpeed * 4 : s.floatSpeed * 0.75;
+          s.floatX += Math.sin(elapsed * 0.002 + s.twinklePhase) * 0.45;
+          if (s.floatY < -20) {
+            s.floatY = height + 20;
+            s.floatX = Math.random() * width;
+          }
+          const twinkle = 0.6 + 0.4 * Math.sin(elapsed * 0.0045 + s.twinklePhase);
+          ctx.fillStyle = s.accent
+            ? `rgba(${accentLightRgb}, ${s.alpha * twinkle})`
+            : `rgba(${accentRgb}, ${s.alpha * twinkle * 0.8})`;
+          ctx.beginPath();
+          ctx.arc(s.floatX, s.floatY, s.size * 1.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (activeTheme === 'bronze-obsidian') {
+        // Bronze Solar Orbital Arcs + Sweeping Comet Sparks
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let ring = 1; ring <= 3; ring++) {
+          ctx.beginPath();
+          const aStart = elapsed * 0.0008 * (ring % 2 === 0 ? 1 : -1) + ring;
+          ctx.ellipse(0, 0, 120 * ring, 72 * ring, ring * 0.35, aStart, aStart + Math.PI * 1.25);
+          ctx.strokeStyle = `rgba(${accentRgb}, ${0.26 - ring * 0.05})`;
+          ctx.lineWidth = 1.15;
+          ctx.stroke();
+        }
+        ctx.restore();
 
-        const twinkle = 0.68 + 0.32 * Math.sin(elapsed * 0.004 + s.twinklePhase);
-        const alpha = Math.min(1, s.alpha * twinkle);
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.angle += s.angularSpeed * (exitingRef.current ? 3.2 : 1.35);
+          const targetR = 95 + (i % 6) * 42;
+          s.dist += ((exitingRef.current ? s.dist + 18 : targetR) - s.dist) * 0.08;
+          const x = cx + Math.cos(s.angle) * s.dist;
+          const y = cy + Math.sin(s.angle) * s.dist * 0.68;
+          const tailX = cx + Math.cos(s.angle - s.angularSpeed * 6) * s.dist;
+          const tailY = cy + Math.sin(s.angle - s.angularSpeed * 6) * s.dist * 0.68;
 
-        ctx.fillStyle = s.gold
-          ? `rgba(${accentRgb}, ${alpha})`
-          : `rgba(245, 242, 234, ${alpha * 0.85})`;
-        ctx.beginPath();
-        ctx.arc(x, y, s.size, 0, Math.PI * 2);
-        ctx.fill();
-
-        // Stardust trails during inward swirl or outward exit burst
-        if ((!exitingRef.current && convergeProgress < 0.94) || exitingRef.current) {
-          const tailOffset = exitingRef.current ? -18 : 14;
-          const tailX = cx + Math.cos(s.angle - s.angularSpeed * 5) * (s.dist + tailOffset);
-          const tailY = cy + Math.sin(s.angle - s.angularSpeed * 5) * (s.dist + tailOffset);
           ctx.beginPath();
           ctx.moveTo(x, y);
           ctx.lineTo(tailX, tailY);
-          ctx.strokeStyle = s.gold
-            ? `rgba(${accentRgb}, ${alpha * 0.34})`
-            : `rgba(245, 242, 234, ${alpha * 0.2})`;
-          ctx.lineWidth = 0.85;
+          ctx.strokeStyle = s.accent
+            ? `rgba(${accentLightRgb}, ${s.alpha * 0.5})`
+            : `rgba(${accentRgb}, ${s.alpha * 0.35})`;
+          ctx.lineWidth = 1.1;
           ctx.stroke();
-        }
-      }
 
-      // Delicate constellation links among inner orbiting accent stars once settled
-      if (!exitingRef.current && convergeProgress > 0.65) {
-        const linkOpacity = Math.min(1, (convergeProgress - 0.65) / 0.35) * 0.14;
-        ctx.lineWidth = 0.65;
-        for (let i = 0; i < 42; i++) {
-          const a = coords[i];
-          const b = coords[(i + 7) % 42];
-          const d = Math.hypot(a.x - b.x, a.y - b.y);
-          if (d < 130) {
-            ctx.strokeStyle = `rgba(${accentRgb}, ${linkOpacity * (1 - d / 130)})`;
+          ctx.fillStyle = `rgba(${accentRgb}, ${s.alpha})`;
+          ctx.beginPath();
+          ctx.arc(x, y, s.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else {
+        // Gold & Obsidian: Classic swirling stardust convergence + constellation links
+        const coords: Array<{x: number; y: number; accent: boolean}> = [];
+        for (let i = 0; i < stars.length; i++) {
+          const s = stars[i];
+          s.angle += s.angularSpeed * (exitingRef.current ? 2.8 : 1);
+
+          if (exitingRef.current) {
+            s.dist += 11 + i * 0.09;
+          } else {
+            const desired = s.startDist + (s.targetDist - s.startDist) * easedConverge;
+            s.dist += (desired - s.dist) * 0.11;
+          }
+
+          const x = cx + Math.cos(s.angle) * s.dist;
+          const y = cy + Math.sin(s.angle) * s.dist;
+          coords.push({x, y, accent: s.accent});
+
+          const twinkle = 0.68 + 0.32 * Math.sin(elapsed * 0.004 + s.twinklePhase);
+          const alpha = Math.min(1, s.alpha * twinkle);
+
+          ctx.fillStyle = s.accent
+            ? `rgba(${accentRgb}, ${alpha})`
+            : `rgba(245, 242, 234, ${alpha * 0.85})`;
+          ctx.beginPath();
+          ctx.arc(x, y, s.size, 0, Math.PI * 2);
+          ctx.fill();
+
+          if ((!exitingRef.current && convergeProgress < 0.94) || exitingRef.current) {
+            const tailOffset = exitingRef.current ? -18 : 14;
+            const tailX = cx + Math.cos(s.angle - s.angularSpeed * 5) * (s.dist + tailOffset);
+            const tailY = cy + Math.sin(s.angle - s.angularSpeed * 5) * (s.dist + tailOffset);
             ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
+            ctx.moveTo(x, y);
+            ctx.lineTo(tailX, tailY);
+            ctx.strokeStyle = s.accent
+              ? `rgba(${accentRgb}, ${alpha * 0.34})`
+              : `rgba(245, 242, 234, ${alpha * 0.2})`;
+            ctx.lineWidth = 0.85;
             ctx.stroke();
+          }
+        }
+
+        if (!exitingRef.current && convergeProgress > 0.65) {
+          const linkOpacity = Math.min(1, (convergeProgress - 0.65) / 0.35) * 0.14;
+          ctx.lineWidth = 0.65;
+          for (let i = 0; i < 42; i++) {
+            const a = coords[i];
+            const b = coords[(i + 7) % 42];
+            const d = Math.hypot(a.x - b.x, a.y - b.y);
+            if (d < 130) {
+              ctx.strokeStyle = `rgba(${accentRgb}, ${linkOpacity * (1 - d / 130)})`;
+              ctx.beginPath();
+              ctx.moveTo(a.x, a.y);
+              ctx.lineTo(b.x, b.y);
+              ctx.stroke();
+            }
           }
         }
       }
@@ -212,7 +332,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
       initial={{opacity: 1}}
       animate={exiting ? {opacity: 0, scale: prefersReducedMotion ? 1 : 1.03} : {opacity: 1, scale: 1}}
       transition={{duration: 0.55, ease: [0.16, 1, 0.3, 1]}}
-      className="fixed inset-0 z-[60] bg-[#050505] flex flex-col items-center justify-center overflow-hidden select-none"
+      className="fixed inset-0 z-[60] bg-[var(--bg-page)] flex flex-col items-center justify-center overflow-hidden select-none"
     >
       <canvas
         ref={canvasRef}
@@ -251,56 +371,85 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
       )}
 
       <div className="relative z-10 flex flex-col items-center text-center px-6 max-w-3xl">
-        {/* Sacred Geometric Astrolabe & Khatam Medallion */}
+        {/* Theme-Signature Center Emblem */}
         <motion.div
           initial={prefersReducedMotion ? false : {scale: 0.65, opacity: 0}}
           animate={{scale: 1, opacity: 1}}
           transition={{duration: 0.9, ease: [0.16, 1, 0.3, 1]}}
           className="relative w-32 h-32 sm:w-36 sm:h-36 flex items-center justify-center"
         >
-          {/* Expanding Aura Wave */}
           {!prefersReducedMotion && (
             <motion.span
               aria-hidden="true"
               initial={{scale: 0.7, opacity: 0.6}}
               animate={{scale: 1.75, opacity: 0}}
-              transition={{duration: 2.2, delay: 0.75, repeat: Infinity, repeatDelay: 0.8, ease: 'easeOut'}}
-              className="absolute inset-2 rounded-full border border-accent/45"
+              transition={{
+                duration: themeId === 'emerald-obsidian' ? 2.8 : 2.1,
+                delay: 0.75,
+                repeat: Infinity,
+                repeatDelay: 0.8,
+                ease: 'easeOut',
+              }}
+              className={`absolute inset-2 border border-accent/45 ${
+                themeId === 'silver-black' ? 'rotate-45 rounded-lg' : 'rounded-full'
+              }`}
             />
           )}
 
-          {/* Outer Celestial Ring (Clockwise) */}
+          {/* Outer Ring */}
           <motion.svg
             viewBox="0 0 120 120"
             className="absolute inset-0 w-full h-full"
             animate={prefersReducedMotion ? undefined : {rotate: 360}}
-            transition={{duration: 24, repeat: Infinity, ease: 'linear'}}
+            transition={{
+              duration: themeId === 'silver-black' ? 14 : 24,
+              repeat: Infinity,
+              ease: 'linear',
+            }}
           >
-            <circle
-              cx="60"
-              cy="60"
-              r="57"
-              fill="none"
-              stroke="rgba(var(--accent-rgb), 0.32)"
-              strokeWidth="0.9"
-              strokeDasharray="6 6"
-            />
+            {themeId === 'silver-black' ? (
+              <rect
+                x="14"
+                y="14"
+                width="92"
+                height="92"
+                rx="8"
+                fill="none"
+                stroke="rgba(var(--accent-rgb), 0.38)"
+                strokeWidth="1"
+                strokeDasharray="10 6"
+              />
+            ) : (
+              <circle
+                cx="60"
+                cy="60"
+                r="57"
+                fill="none"
+                stroke="rgba(var(--accent-rgb), 0.32)"
+                strokeWidth="0.9"
+                strokeDasharray={themeId === 'bronze-obsidian' ? '2 4' : '6 6'}
+              />
+            )}
           </motion.svg>
 
-          {/* Inner Astrolabe Ring (Counter-clockwise) */}
+          {/* Inner Ring */}
           <motion.svg
             viewBox="0 0 120 120"
             className="absolute inset-2 w-[calc(100%-1rem)] h-[calc(100%-1rem)]"
             animate={prefersReducedMotion ? undefined : {rotate: -360}}
-            transition={{duration: 18, repeat: Infinity, ease: 'linear'}}
+            transition={{
+              duration: themeId === 'bronze-obsidian' ? 12 : 18,
+              repeat: Infinity,
+              ease: 'linear',
+            }}
           >
             <circle
               cx="60"
               cy="60"
               r="52"
               fill="none"
-              stroke="rgba(var(--accent-light-rgb), 0.22)"
-              strokeWidth="0.8"
+              stroke="rgba(var(--accent-light-rgb), 0.24)"
+              strokeWidth="0.9"
               strokeDasharray="2 9"
             />
           </motion.svg>
@@ -411,7 +560,7 @@ export function StartupIntro({publicName, onComplete}: StartupIntroProps) {
           QUR&apos;AN · HADITH · CALLIGRAPHY · CREATIVE ART
         </motion.p>
 
-        {/* Primary Enter Button + Smooth Auto-Proceed Progress Bar */}
+        {/* Primary Enter Button + Progress Bar */}
         <motion.div
           initial={prefersReducedMotion ? false : {opacity: 0, y: 12}}
           animate={{opacity: 1, y: 0}}

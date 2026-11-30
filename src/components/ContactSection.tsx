@@ -78,11 +78,19 @@ export function ContactSection({
         }),
       });
 
-      const data = (await response.json()) as {
-        delivered?: boolean;
-        configured?: boolean;
-        error?: string;
-      };
+      const rawText = await response.text().catch(() => '');
+      let data: {delivered?: boolean; configured?: boolean; error?: string} = {};
+      if (rawText) {
+        try {
+          data = JSON.parse(rawText) as {
+            delivered?: boolean;
+            configured?: boolean;
+            error?: string;
+          };
+        } catch {
+          data = {};
+        }
+      }
 
       if (response.ok && data.delivered) {
         setSubmitState({status: 'sent'});

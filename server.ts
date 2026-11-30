@@ -371,6 +371,22 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
   const app = express();
   app.set('trust proxy', true);
 
+  // Handle pre-parsed serverless bodies (e.g. Vercel Node adapters) before express.json()
+  app.use((req, _res, next) => {
+    const reqWithFlag = req as express.Request & {_body?: boolean};
+    if (req.body !== undefined && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+      reqWithFlag._body = true;
+    } else if (typeof req.body === 'string' && req.body.trim().startsWith('{')) {
+      try {
+        req.body = JSON.parse(req.body);
+        reqWithFlag._body = true;
+      } catch {
+        // Leave for express.json to handle/reject
+      }
+    }
+    next();
+  });
+
   // Upload portrait photo (Admin only, mounted before global 64kb JSON parser)
   app.post(
     '/api/admin/upload-portrait',
@@ -595,6 +611,7 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
       needsSetup: !envPasscode && !storedAuth,
       authenticated,
       emailConfigured,
+      vercelEphemeral: IS_VERCEL && !envPasscode,
     });
   });
 
@@ -1098,9 +1115,41 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
     });
   });
 
-  if (options.attachFrontend !== false) {
+  // Ensure unknown /api/* routes and server errors always return JSON instead of HTML
+  app.use('/api', (_req, res) => {
+    res.status(404).json({error: 'API route not found.'});
+  });
+
+  app.use(
+    (
+      err: Error & {status?: number; statusCode?: number; type?: string},
+      _req: express.Request,
+      res: express.Response,
+      _next: express.NextFunction,
+    ) => {
+      if (res.headersSent) return;
+      const status =
+        err.type === 'entity.too.large'
+          ? 413
+          : err.type === 'entity.parse.failed'
+            ? 400
+            : err.status || err.statusCode || 500;
+      const message =
+        err.type === 'entity.too.large'
+          ? 'Uploaded payload is too large.'
+          : err.type === 'entity.parse.failed'
+            ? 'Invalid JSON request body.'
+            : 'Internal server error.';
+      res.status(status).json({error: message});
+    },
+  );
+
+  if (options.attachFrontend !== false && !IS_VERCEL) {
     if (process.env.NODE_ENV !== 'production') {
-      const {createServer: createViteServer} = await import('vite');
+      const vitePkg = 'vite';
+      const {createServer: createViteServer} = (await import(
+        /* @vite-ignore */ vitePkg
+      )) as typeof import('vite');
       const vite = await createViteServer({
         server: {middlewareMode: true},
         appType: 'spa',
@@ -1130,6 +1179,11 @@ async function startServer() {
   });
 }
 
-if (!IS_VERCEL) {
+const isDirectEntry =
+  !IS_VERCEL &&
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectEntry) {
   startServer();
 }

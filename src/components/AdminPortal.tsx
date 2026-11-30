@@ -159,6 +159,16 @@ const FEATURE_CONTROLS: Array<{
   },
 ];
 
+async function safeReadJson<T>(res: Response): Promise<{data: T | null; rawText: string}> {
+  const rawText = await res.text().catch(() => '');
+  if (!rawText) return {data: null, rawText: ''};
+  try {
+    return {data: JSON.parse(rawText) as T, rawText};
+  } catch {
+    return {data: null, rawText};
+  }
+}
+
 export function AdminPortal({
   currentSite,
   onSiteUpdated,
@@ -169,7 +179,10 @@ export function AdminPortal({
   const [needsSetup, setNeedsSetup] = useState(false);
   const [envConfigured, setEnvConfigured] = useState(false);
   const [emailConfigured, setEmailConfigured] = useState(false);
+  const [vercelEphemeral, setVercelEphemeral] = useState(false);
   const [statusLoading, setStatusLoading] = useState(true);
+  const [statusError, setStatusError] = useState('');
+  const [statusRetryCount, setStatusRetryCount] = useState(0);
 
   const [passcode, setPasscode] = useState('');
   const [confirmPasscode, setConfirmPasscode] = useState('');
@@ -268,33 +281,45 @@ export function AdminPortal({
   useEffect(() => {
     let cancelled = false;
     setStatusLoading(true);
+    setStatusError('');
     fetch('/api/admin/status', {
       headers: token ? {Authorization: `Bearer ${token}`} : undefined,
+      cache: 'no-store',
     })
       .then(async (res) => {
-        const contentType = res.headers.get('content-type') || '';
-        if (!res.ok || !contentType.includes('application/json')) {
-          throw new Error('Server status unavailable');
-        }
-        return (await res.json()) as {
+        const {data} = await safeReadJson<{
           envConfigured?: boolean;
           needsSetup?: boolean;
           authenticated?: boolean;
           emailConfigured?: boolean;
-        };
+          vercelEphemeral?: boolean;
+          error?: string;
+        }>(res);
+        if (!res.ok || !data) {
+          throw new Error(data?.error || `Server returned HTTP ${res.status}`);
+        }
+        return data;
       })
       .then((data) => {
         if (cancelled) return;
         setAuthError('');
+        setStatusError('');
         setEnvConfigured(Boolean(data.envConfigured));
         setNeedsSetup(Boolean(data.needsSetup));
         setEmailConfigured(Boolean(data.emailConfigured));
+        setVercelEphemeral(Boolean(data.vercelEphemeral));
         if (!data.authenticated && token) {
           setToken(null);
         }
       })
-      .catch(() => {
-        if (!cancelled) setAuthError('Unable to reach server admin status.');
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          const msg =
+            err instanceof Error && err.message
+              ? err.message
+              : 'Unable to reach server admin status.';
+          setStatusError(msg);
+        }
       })
       .finally(() => {
         if (!cancelled) setStatusLoading(false);
@@ -303,7 +328,7 @@ export function AdminPortal({
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, statusRetryCount]);
 
   useEffect(() => {
     if (!token) return;
@@ -384,9 +409,14 @@ export function AdminPortal({
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({passcode}),
       });
-      const data = (await res.json()) as {token?: string; error?: string};
-      if (!res.ok || !data.token) {
-        setAuthError(data.error || 'Could not save passcode.');
+      const {data} = await safeReadJson<{token?: string; error?: string}>(res);
+      if (!res.ok || !data?.token) {
+        setAuthError(
+          data?.error ||
+            (res.ok
+              ? 'Server returned an unexpected response.'
+              : `Setup failed (HTTP ${res.status}).`),
+        );
         return;
       }
       setToken(data.token);
@@ -394,7 +424,7 @@ export function AdminPortal({
       setPasscode('');
       setConfirmPasscode('');
     } catch {
-      setAuthError('Network error while configuring admin passcode.');
+      setAuthError('Could not connect to the admin server. Please check your connection and retry.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -414,15 +444,24 @@ export function AdminPortal({
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({passcode}),
       });
-      const data = (await res.json()) as {token?: string; error?: string};
-      if (!res.ok || !data.token) {
-        setAuthError(data.error || 'Incorrect passcode.');
+      const {data} = await safeReadJson<{token?: string; error?: string}>(res);
+      if (!res.ok || !data?.token) {
+        if (res.status === 409) {
+          setNeedsSetup(true);
+          setStatusRetryCount((c) => c + 1);
+        }
+        setAuthError(
+          data?.error ||
+            (res.ok
+              ? 'Server returned an unexpected response.'
+              : `Sign in failed (HTTP ${res.status}).`),
+        );
         return;
       }
       setToken(data.token);
       setPasscode('');
     } catch {
-      setAuthError('Network error during sign in.');
+      setAuthError('Could not reach the admin server. Please check your connection and retry.');
     } finally {
       setAuthSubmitting(false);
     }
@@ -955,6 +994,24 @@ export function AdminPortal({
           <div className="w-full max-w-md luxury-surface rounded-2xl p-8">
             {statusLoading ? (
               <p className="text-center text-sm text-[#B5AFA2]">Verifying portal status...</p>
+            ) : statusError ? (
+              <div className="space-y-4 text-center">
+                <div className="inline-flex items-center gap-2 text-red-400 text-xs font-medium">
+                  <Lock className="w-4 h-4" />
+                  <span>Admin API Unavailable</span>
+                </div>
+                <h1 className="font-display text-2xl font-semibold text-[var(--text-page)]">
+                  Unable to Reach Admin Server
+                </h1>
+                <p className="text-xs text-[#B5AFA2] leading-relaxed">{statusError}</p>
+                <button
+                  type="button"
+                  onClick={() => setStatusRetryCount((c) => c + 1)}
+                  className="w-full py-2.5 text-sm font-semibold rounded-lg gold-button cursor-pointer"
+                >
+                  Retry Connection
+                </button>
+              </div>
             ) : needsSetup ? (
               <form onSubmit={handleBootstrap} className="space-y-5">
                 <div className="flex items-center gap-2 text-accent text-xs font-medium">
@@ -2743,6 +2800,13 @@ export function AdminPortal({
                   <h2 className="font-display text-xl font-semibold text-[var(--text-page)]">
                     Portal Passcode
                   </h2>
+                  {vercelEphemeral && (
+                    <p className="text-xs text-accent bg-accent/10 border border-accent/30 rounded-lg p-3 leading-relaxed">
+                      Tip for Vercel hosting: add <span className="font-mono">ADMIN_PASSCODE</span>{' '}
+                      in your Vercel Project Environment Variables so your admin passcode stays
+                      permanent across serverless restarts.
+                    </p>
+                  )}
                   {envConfigured ? (
                     <p className="text-sm text-[#B5AFA2]">
                       Passcode is currently managed by the{' '}
