@@ -245,6 +245,9 @@ export function AdminPortal({
   const [saveFeedback, setSaveFeedback] = useState('');
   const [saveIsError, setSaveIsError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [gmailSaving, setGmailSaving] = useState(false);
+  const [gmailFeedback, setGmailFeedback] = useState('');
+  const [gmailIsError, setGmailIsError] = useState(false);
 
   const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
   const [inquiriesLoading, setInquiriesLoading] = useState(false);
@@ -736,6 +739,50 @@ export function AdminPortal({
     applyThemeToDocument(nextTheme);
   };
 
+  const handleSaveContactGmail = async () => {
+    if (!token) return;
+    const cleanedEmail = draftPublicEmail.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanedEmail) || cleanedEmail.length > 254) {
+      setGmailIsError(true);
+      setGmailFeedback('Please enter a valid Contact Gmail address.');
+      return;
+    }
+
+    setGmailSaving(true);
+    setGmailFeedback('');
+    setGmailIsError(false);
+    try {
+      const res = await fetch('/api/admin/site-data', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({publicEmail: cleanedEmail}),
+      });
+      const {data} = await safeReadJson<{error?: string}>(res);
+      if (!res.ok) {
+        setGmailIsError(true);
+        setGmailFeedback(data?.error || 'Could not update Contact Gmail. Please try again.');
+        return;
+      }
+
+      setDraftPublicEmail(cleanedEmail);
+      onSiteUpdated({
+        ...currentSite,
+        publicEmail: cleanedEmail,
+      });
+      setGmailIsError(false);
+      setGmailFeedback(`Contact Gmail updated to ${cleanedEmail}.`);
+      window.setTimeout(() => setGmailFeedback(''), 3500);
+    } catch {
+      setGmailIsError(true);
+      setGmailFeedback('Network error updating Contact Gmail.');
+    } finally {
+      setGmailSaving(false);
+    }
+  };
+
   const handleSaveShortcut = async (nextShortcut: AdminShortcutConfig) => {
     if (!token) return;
     const normalized = normalizeAdminShortcut(nextShortcut);
@@ -852,6 +899,8 @@ export function AdminPortal({
       setClearVisitorPasscode(false);
       setDraftFeatures(DEFAULT_SITE_FEATURES);
       setDraftShortcut(DEFAULT_ADMIN_SHORTCUT);
+      setGmailFeedback('');
+      setGmailIsError(false);
       applyThemeToDocument('gold-obsidian');
       onSiteUpdated(defaults);
       showFeedback('Restored all website settings and content to defaults.');
@@ -1335,7 +1384,26 @@ export function AdminPortal({
                     onClick={() => setActiveTab('inquiries')}
                     className="px-4 py-2 text-xs font-medium text-[var(--text-page)] bg-[#121212] border border-accent/30 hover:border-accent rounded-lg cursor-pointer"
                   >
-                    Open Inbox
+                    Open Inbox &amp; Contact Gmail
+                  </button>
+                </div>
+
+                <div className="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5 text-xs text-[#D5CFC2]">
+                    <Mail className="w-4 h-4 text-accent shrink-0" />
+                    <span>
+                      Active Contact Gmail:{' '}
+                      <strong className="text-[var(--text-page)] font-medium">
+                        {currentSite.publicEmail}
+                      </strong>
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('links')}
+                    className="text-xs font-medium text-accent hover:underline cursor-pointer"
+                  >
+                    Change Contact Gmail
                   </button>
                 </div>
               </div>
@@ -1676,13 +1744,57 @@ export function AdminPortal({
                 </button>
               </div>
 
-              {/* Official YouTube & Instagram Channels */}
+              {/* Official Gmail & Social Channels */}
               <div className="luxury-surface rounded-2xl p-6 sm:p-8 space-y-5">
                 <div className="flex items-center gap-2.5">
                   <Globe className="w-5 h-5 text-accent" />
                   <h2 className="font-display text-xl font-semibold text-[var(--text-page)]">
-                    Official Social Channels
+                    Official Gmail &amp; Social Channels
                   </h2>
+                </div>
+
+                <div className="p-4 rounded-xl bg-[#080808] border border-accent/25 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="portal-links-gmail"
+                      className="flex items-center gap-2 text-xs font-semibold text-[var(--text-page)]"
+                    >
+                      <Mail className="w-3.5 h-3.5 text-accent" />
+                      <span>Contact Gmail</span>
+                    </label>
+                    <span className="text-[11px] text-[#B5AFA2]">
+                      Updates Contact section, Footer, Lock screen, and Gmail compose links
+                    </span>
+                  </div>
+                  <div className="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      id="portal-links-gmail"
+                      type="email"
+                      maxLength={254}
+                      value={draftPublicEmail}
+                      onChange={(e) => setDraftPublicEmail(e.target.value)}
+                      placeholder={SITE_INFO.email}
+                      className="flex-1 px-3.5 py-2 text-sm bg-[#121212] border border-white/15 rounded-lg text-[var(--text-page)] focus:outline-none focus:ring-2 focus:ring-accent"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveContactGmail()}
+                      disabled={gmailSaving}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg gold-button cursor-pointer disabled:opacity-60 shrink-0"
+                    >
+                      <Save className="w-3.5 h-3.5" />
+                      <span>{gmailSaving ? 'Saving...' : 'Save Gmail'}</span>
+                    </button>
+                  </div>
+                  {gmailFeedback && (
+                    <p
+                      className={`text-xs ${
+                        gmailIsError ? 'text-red-400' : 'text-accent'
+                      }`}
+                    >
+                      {gmailFeedback}
+                    </p>
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2094,7 +2206,7 @@ export function AdminPortal({
                       htmlFor="portal-public-email"
                       className="block text-xs font-medium text-[#D5CFC2] mb-1.5"
                     >
-                      Public Contact Email
+                      Contact Gmail Address
                     </label>
                     <input
                       id="portal-public-email"
@@ -2105,6 +2217,9 @@ export function AdminPortal({
                       placeholder={SITE_INFO.email}
                       className="w-full px-3.5 py-2.5 text-sm bg-[#080808] border border-accent/25 rounded-lg text-[var(--text-page)] focus:outline-none focus:ring-2 focus:ring-accent"
                     />
+                    <p className="mt-1.5 text-[11px] text-[#B5AFA2]">
+                      Shown in your Contact section, Footer, Lock screen, and Gmail compose links.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -2568,6 +2683,50 @@ export function AdminPortal({
                     className="w-full pl-9 pr-3 py-2 text-xs bg-[#121212] border border-accent/25 rounded-lg text-[var(--text-page)] placeholder:text-zinc-500 focus:outline-none focus:ring-2 focus:ring-accent"
                   />
                 </div>
+              </div>
+
+              {/* Contact Gmail Quick Editor */}
+              <div className="luxury-surface rounded-2xl p-5 sm:p-6 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label
+                    htmlFor="portal-inbox-gmail"
+                    className="flex items-center gap-2 text-sm font-semibold text-[var(--text-page)]"
+                  >
+                    <Mail className="w-4 h-4 text-accent" />
+                    <span>Contact Gmail</span>
+                  </label>
+                  <span className="text-xs text-[#B5AFA2]">
+                    Current public &amp; delivery Gmail:{' '}
+                    <span className="text-[var(--text-page)] font-medium">
+                      {currentSite.publicEmail}
+                    </span>
+                  </span>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    id="portal-inbox-gmail"
+                    type="email"
+                    maxLength={254}
+                    value={draftPublicEmail}
+                    onChange={(e) => setDraftPublicEmail(e.target.value)}
+                    placeholder={SITE_INFO.email}
+                    className="flex-1 px-3.5 py-2 text-sm bg-[#080808] border border-white/15 rounded-lg text-[var(--text-page)] focus:outline-none focus:ring-2 focus:ring-accent"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveContactGmail()}
+                    disabled={gmailSaving}
+                    className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg gold-button cursor-pointer disabled:opacity-60 shrink-0"
+                  >
+                    <Save className="w-3.5 h-3.5" />
+                    <span>{gmailSaving ? 'Saving...' : 'Save Gmail'}</span>
+                  </button>
+                </div>
+                {gmailFeedback && (
+                  <p className={`text-xs ${gmailIsError ? 'text-red-400' : 'text-accent'}`}>
+                    {gmailFeedback}
+                  </p>
+                )}
               </div>
 
               {inquiriesLoading ? (

@@ -6,14 +6,18 @@ import os from 'os';
 import path from 'path';
 import {fileURLToPath} from 'url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const currentModulePath =
+  typeof import.meta !== 'undefined' && typeof import.meta.url === 'string'
+    ? path.resolve(fileURLToPath(import.meta.url))
+    : '';
+const serverDir = currentModulePath ? path.dirname(currentModulePath) : process.cwd();
 const PORT = 3000;
 const IS_VERCEL = Boolean(process.env.VERCEL);
 const DEFAULT_RECIPIENT_EMAILS = ['farhanart282@gmail.com', 'farhanworkonly282@gmail.com'];
 
 const DATA_DIR = IS_VERCEL
   ? path.join(os.tmpdir(), 'farhan-portal-data')
-  : path.resolve(__dirname, '.data');
+  : path.resolve(serverDir, '.data');
 const UPLOADS_DIR = path.resolve(DATA_DIR, 'uploads');
 const AUTH_FILE = resolveDataFile('admin-auth.json');
 const SITE_FILE = resolveDataFile('site-data.json');
@@ -1035,7 +1039,7 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
       configuredRecipients.length > 0
         ? configuredRecipients
         : customEmail
-          ? Array.from(new Set([customEmail, ...DEFAULT_RECIPIENT_EMAILS]))
+          ? [customEmail]
           : DEFAULT_RECIPIENT_EMAILS;
     let emailDelivered = false;
 
@@ -1156,7 +1160,7 @@ export async function createApp(options: {attachFrontend?: boolean} = {attachFro
       });
       app.use(vite.middlewares);
     } else {
-      const distDir = path.resolve(__dirname, 'dist');
+      const distDir = path.resolve(serverDir, 'dist');
       app.use(express.static(distDir));
       app.get('*', (_req, res) => {
         const indexFile = path.join(distDir, 'index.html');
@@ -1182,7 +1186,8 @@ async function startServer() {
 const isDirectEntry =
   !IS_VERCEL &&
   Boolean(process.argv[1]) &&
-  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+  Boolean(currentModulePath) &&
+  path.resolve(process.argv[1]) === currentModulePath;
 
 if (isDirectEntry) {
   startServer();
